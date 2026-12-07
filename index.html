@@ -1,0 +1,2347 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trạm Cứu Hộ Dữ Liệu Sinh Vật</title>
+    <!-- Tải Tailwind CSS và Font Inter -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Bộ biểu tượng Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #ecfdf5 0%, #e0f2fe 52%, #fef9c3 100%);
+            background-attachment: fixed;
+            color: #0f172a;
+        }
+        .bio-panel {
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(12px);
+            border: 1.5px solid rgba(20, 184, 166, 0.2);
+            box-shadow: 0 10px 30px -10px rgba(15, 118, 110, 0.12);
+        }
+        .mindmap-grid-bg {
+            background-color: #ffffff;
+            background-image: radial-gradient(#cbd5e1 1.3px, transparent 1.3px);
+            background-size: 20px 20px;
+        }
+        .drop-zone-active {
+            border-color: #0d9488 !important;
+            background-color: #f0fdfa !important;
+            transform: scale(1.01);
+        }
+        @keyframes shakeCard {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-8px); }
+            40% { transform: translateX(8px); }
+            60% { transform: translateX(-6px); }
+            80% { transform: translateX(6px); }
+        }
+        .shake-error {
+            animation: shakeCard 0.4s ease-in-out;
+            border-color: #ef4444 !important;
+            background-color: #fef2f2 !important;
+        }
+        @keyframes pulseHighlight {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
+            50% { box-shadow: 0 0 0 8px rgba(245, 158, 11, 0); }
+        }
+        .node-active-pulse {
+            animation: pulseHighlight 1.8s infinite;
+        }
+        /* Thanh cuộn tinh gọn */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+    </style>
+</head>
+<body class="min-h-screen overflow-x-hidden pb-10">
+
+    <!-- ================================================================= -->
+    <!-- THANH KHÔNG GIAN LÀM VIỆC (TRƯỜNG - LỚP - TRẠNG THÁI CSV)          -->
+    <!-- ================================================================= -->
+    <div class="bg-gradient-to-r from-teal-700 via-emerald-600 to-teal-700 text-white shadow-md sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <!-- Thông tin Trường & Lớp hiện tại -->
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/15 border border-white/25 text-xs font-extrabold tracking-tight">
+                    <i class="fa-solid fa-school text-amber-300"></i>
+                    <span id="active-school-label">THCS Nguyễn Hữu Thọ</span>
+                </span>
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-400 text-slate-900 text-xs font-black shadow-sm">
+                    <i class="fa-solid fa-users"></i>
+                    <span id="active-class-label">Lớp 6/1</span>
+                </span>
+                <span id="active-teacher-label" class="hidden md:inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-black/15 text-emerald-50">
+                    <i class="fa-solid fa-chalkboard-user"></i> Không gian riêng của lớp
+                </span>
+                <button type="button" id="active-csv-status-badge" onclick="openCsvModal()" class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-amber-200 border border-white/25 transition-all" title="Nhấn để quản lý liên kết Google Sheets CSV của lớp này">
+                    <i class="fa-solid fa-database"></i> <span>Chưa gắn CSV lớp</span>
+                </button>
+            </div>
+
+            <!-- Cụm nút điều khiển: Trang chủ, Đổi Lớp, Copy Link Lớp, Đồng bộ CSV -->
+            <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" onclick="openPortalModal('home')" class="px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/25 text-xs font-bold flex items-center gap-1.5 transition-all">
+                    <i class="fa-solid fa-house"></i>
+                    <span>Trang chủ</span>
+                </button>
+                <button type="button" onclick="openPortalModal('classOnly')" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-teal-900 text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition-all">
+                    <i class="fa-solid fa-arrows-rotate"></i>
+                    <span>Đổi Lớp</span>
+                </button>
+                <button type="button" onclick="openShareLinkModal()" class="px-2.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition-all">
+                    <i class="fa-solid fa-link"></i>
+                    <span class="hidden sm:inline">Copy Link Lớp</span>
+                    <span class="sm:hidden">Link Lớp</span>
+                </button>
+                <button type="button" onclick="openCsvModal()" class="px-2.5 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition-all">
+                    <i class="fa-solid fa-cloud-arrow-down"></i>
+                    <span class="hidden sm:inline">Đồng bộ CSV</span>
+                    <span class="sm:hidden">CSV</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- TIÊU ĐỀ CHÍNH & THANH ĐIỀU HƯỚNG 3 PHÂN KHU (1 -> 2 -> 3)          -->
+    <!-- ================================================================= -->
+    <header class="max-w-7xl mx-auto px-3 sm:px-6 pt-5 pb-4">
+        <div class="bio-panel rounded-3xl p-4 sm:p-5 flex flex-col lg:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-3.5 text-center sm:text-left">
+                <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center text-2xl shadow-lg shrink-0">
+                    <i class="fa-solid fa-microscope"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-black text-teal-950 tracking-tight">
+                        TRẠM CỨU HỘ DỮ LIỆU SINH VẬT
+                    </h1>
+                    <p class="text-xs sm:text-sm text-teal-700 font-semibold mt-0.5">
+                        Quan sát hình thái • Xây dựng đặc điểm đối lập • Thực hành sơ đồ Khóa lưỡng phân
+                    </p>
+                </div>
+            </div>
+
+            <!-- Điều hướng đúng thứ tự: Phân khu 1 -> Phân khu 2 -> Phân khu 3 -->
+            <nav class="grid grid-cols-3 gap-2 w-full lg:w-auto">
+                <button type="button" id="tab-btn-zone1" onclick="switchTab('zone1')" class="px-3 py-2.5 sm:px-4 rounded-2xl font-extrabold text-xs sm:text-sm flex flex-col sm:flex-row items-center justify-center gap-1.5 transition-all shadow-sm">
+                    <span class="w-6 h-6 rounded-full bg-white/25 flex items-center justify-center text-xs font-black">1</span>
+                    <span>Trạm Thu Thập</span>
+                </button>
+                <button type="button" id="tab-btn-zone2" onclick="switchTab('zone2')" class="px-3 py-2.5 sm:px-4 rounded-2xl font-extrabold text-xs sm:text-sm flex flex-col sm:flex-row items-center justify-center gap-1.5 transition-all shadow-sm">
+                    <span class="w-6 h-6 rounded-full bg-teal-100 text-teal-800 flex items-center justify-center text-xs font-black">2</span>
+                    <span>Hồ Sơ Sinh Học</span>
+                </button>
+                <button type="button" id="tab-btn-zone3" onclick="switchTab('zone3')" class="px-3 py-2.5 sm:px-4 rounded-2xl font-extrabold text-xs sm:text-sm flex flex-col sm:flex-row items-center justify-center gap-1.5 transition-all shadow-sm">
+                    <span class="w-6 h-6 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center text-xs font-black">3</span>
+                    <span>Đấu Trường Phân Loại</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- ================================================================= -->
+    <!-- VÙNG NỘI DUNG CHÍNH                                               -->
+    <!-- ================================================================= -->
+    <main class="max-w-7xl mx-auto px-3 sm:px-6 space-y-6">
+
+        <!-- ============================================================= -->
+        <!-- PHÂN KHU 1: TRẠM THU THẬP (15 CẶP ĐẶC ĐIỂM + QUAN SÁT MẪU)     -->
+        <!-- ============================================================= -->
+        <section id="zone1" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- CỘT TRÁI (7/12): PHIẾU ĐIỀU TRA ĐẶC ĐIỂM ĐỐI LẬP -->
+            <div class="lg:col-span-7 bio-panel rounded-3xl p-5 sm:p-6 space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-teal-100 pb-3.5">
+                    <div>
+                        <span class="inline-block px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-800 text-[11px] font-black uppercase tracking-wider">Phân khu 1 • Trạm Đầu Vào</span>
+                        <h2 class="text-lg sm:text-xl font-black text-slate-900 mt-1">Phiếu Điều Tra Đặc Điểm Đối Lập</h2>
+                    </div>
+                    <button type="button" onclick="resetCollectForm()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all">
+                        <i class="fa-solid fa-eraser mr-1"></i> Làm mới phiếu
+                    </button>
+                </div>
+
+                <form id="organism-form" onsubmit="handleAddOrganism(event)" class="space-y-5">
+                    <!-- PHẦN 1: THÔNG TIN ĐỊNH DANH -->
+                    <div class="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200/80 space-y-3.5">
+                        <h3 class="text-xs font-black uppercase tracking-wider text-teal-800 flex items-center gap-1.5">
+                            <i class="fa-solid fa-id-card-clip"></i> Phần 1: Định danh mẫu vật quan sát
+                        </h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Tên loài sinh vật <span class="text-red-500">*</span></label>
+                                <input type="text" id="inp-name" oninput="checkDuplicateSpeciesName()" required placeholder="VD: Tôm sú, Ốc sên, Rùa biển..." class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-teal-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500">
+                                <p id="duplicate-warning" class="hidden text-[11px] font-bold text-amber-700 mt-1 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg"></p>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Tên nhóm nghiên cứu</label>
+                                <input type="text" id="inp-team" placeholder="VD: Nhóm 1 - Thám tử Sinh giới" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-teal-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Ngành / Lớp phân loại</label>
+                                <select id="inp-phylum" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-teal-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500">
+                                    <option value="Chân khớp - Giáp xác">Chân khớp – Giáp xác (Tôm, Cua...)</option>
+                                    <option value="Chân khớp - Côn trùng">Chân khớp – Côn trùng (Chuồn chuồn, Ruồi...)</option>
+                                    <option value="Chân khớp - Hình nhện">Chân khớp – Hình nhện (Nhện, Bọ cạp...)</option>
+                                    <option value="Dây sống - Lớp Cá">Dây sống – Lớp Cá</option>
+                                    <option value="Dây sống - Lớp Lưỡng cư">Dây sống – Lớp Lưỡng cư</option>
+                                    <option value="Dây sống - Bò sát / Chim / Thú">Dây sống – Bò sát / Chim / Thú</option>
+                                    <option value="Thân mềm / Giun / Ruột khoang">Thân mềm / Giun / Ruột khoang</option>
+                                    <option value="Giới Thực vật">Giới Thực vật (Rêu, Dương xỉ, Hạt trần, Hạt kín)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Môi trường sống chính</label>
+                                <select id="inp-habitat" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-teal-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500">
+                                    <option value="Nước ngọt">Dưới nước (Nước ngọt)</option>
+                                    <option value="Nước mặn / Nước lợ">Dưới nước (Nước mặn / Nước lợ)</option>
+                                    <option value="Trên cạn">Trên cạn</option>
+                                    <option value="Bay lượn trên không">Bay lượn trên không</option>
+                                    <option value="Vừa nước vừa cạn">Vừa ở nước vừa ở cạn</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Link hình ảnh trực tiếp (.jpg/.png - Tùy chọn)</label>
+                                <input type="url" id="inp-image" placeholder="https://.../hinh-sinh-vat.jpg" class="w-full px-3.5 py-2 rounded-xl bg-white border border-teal-200 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-teal-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Ghi chú nhận dạng nổi bật</label>
+                                <input type="text" id="inp-notes" placeholder="VD: Thân có đốt, bơi bằng chân bụng..." class="w-full px-3.5 py-2 rounded-xl bg-white border border-teal-200 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-teal-500">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- PHẦN 2: 15 CẶP ĐẶC ĐIỂM ĐỐI LẬP -->
+                    <div class="p-4 rounded-2xl bg-sky-50/75 border border-sky-200/90 space-y-3.5">
+                        <div class="flex items-center justify-between flex-wrap gap-2">
+                            <h3 class="text-xs font-black uppercase tracking-wider text-sky-900 flex items-center gap-1.5">
+                                <i class="fa-solid fa-code-branch text-sky-600"></i> Phần 2: Xác định 15 Cặp Đặc điểm Đối lập (Dữ liệu Lưỡng phân)
+                            </h3>
+                            <span class="px-2 py-0.5 rounded-full bg-sky-200/80 text-sky-900 text-[10px] font-black">15 Tiêu chí chuẩn</span>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                            <!-- 1. Xương sống -->
+                            <div class="p-2.5 rounded-xl bg-white border border-sky-100 shadow-sm">
+                                <label class="block text-[11px] font-extrabold text-slate-700 mb-1">1. Khung xương sống</label>
+                                <select id="inp-backbone" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800">
+                                    <option value="Không">Không có xương sống</option>
+                                    <option value="Có">Có xương sống</option>
+                                </select>
+                            </div>
+                            <!-- 2. Có chân -->
+                            <div class="p-2.5 rounded-xl bg-white border border-sky-100 shadow-sm">
+                                <label class="block text-[11px] font-extrabold text-slate-700 mb-1">2. Chân di chuyển</label>
+                                <select id="inp-hasLegs" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800">
+                                    <option value="Có">Có chân</option>
+                                    <option value="Không">Không có chân</option>
+                                </select>
+                            </div>
+                            <!-- 3. Số lượng chân -->
+                            <div class="p-2.5 rounded-xl bg-white border border-sky-100 shadow-sm">
+                                <label class="block text-[11px] font-extrabold text-slate-700 mb-1">3. Số lượng chân</label>
+                                <select id="inp-legCount" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800">
+                                    <option value="10 chân">10 chân (5 đôi)</option>
+                                    <option value="8 chân">8 chân (4 đôi)</option>
+                                    <option value="6 chân">6 chân (3 đôi)</option>
+                                    <option value="4 chân">4 chân (2 đôi)</option>
+                                    <option value="2 chân">2 chân (1 đôi)</option>
+                                    <option value="0 chân">0 chân (Không chân)</option>
+                                    <option value="Nhiều chân">Nhiều chân (&gt;10)</option>
+                                </select>
+                            </div>
+                            <!-- 4. Có cánh -->
+                            <div class="p-2.5 rounded-xl bg-white border border-sky-100 shadow-sm">
+                                <label class="block text-[11px] font-extrabold text-slate-700 mb-1">4. Cánh bay</label>
+                                <select id="inp-hasWings" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800">
+                                    <option value="Không">Không có cánh</option>
+                                    <option value="Có">Có cánh</option>
+                                </select>
+                            </div>
+                            <!-- 5. Số lượng cánh -->
+                            <div class="p-2.5 rounded-xl bg-white border border-sky-100 shadow-sm">
+                                <label class="block text-[11px] font-extrabold text-slate-700 mb-1">5. Số lượng cánh</label>
+                                <select id="inp-wingCount" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800">
+                                    <option value="0 cánh">0 cánh (Không cánh)</option>
+                                    <option value="2 cánh">2 cánh (1 đôi cánh)</option>
+                                    <option value="4 cánh">4 cánh (2 đôi cánh)</option>
+                                </select>
+                            </div>
+                            <!-- 6. Lớp vảy -->
+                            <div class="p-2.5 rounded-xl bg-white border border-sky-100 shadow-sm">
+                                <label class="block text-[11px] font-extrabold text-slate-700 mb-1">6. Lớp vảy trên da</label>
+                                <select id="inp-hasScales" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800">
+                                    <option value="Không">Không có vảy / Da trơn</option>
+                                    <option value="Có">Có vảy bao phủ</option>
+                                </select>
+                            </div>
+                            <!-- 7. Hình dạng cơ thể & Phần bụng -->
+                            <div class="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 shadow-sm">
+                                <label class="block text-[11px] font-extrabold text-amber-900 mb-1">7. Hình dạng thân &amp; bụng</label>
+                                <select id="inp-bodyShape" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 text-xs font-bold text-slate-800">
+                                    <option value="Thân dài">Thân thuôn dài, bụng phát triển</option>
+                                    <option value="Thân ngắn dẹp">Thân ngắn dẹp/tròn, bụng gập</option>
+                                </select>
+                            </div>
+                            <!-- 8. Vỏ cứng -->
+                            <div class="p-2.5 rounded-xl bg-white border border-sky-100 shadow-sm">
+                                <label class="block text-[11px] font-extrabold text-slate-700 mb-1">8. Lớp vỏ cứng (Kitin/Vôi)</label>
+                                <select id="inp-hasShell" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800">
+                                    <option value="Có">Có vỏ cứng bảo vệ</option>
+                                    <option value="Không">Không có vỏ cứng</option>
+                                </select>
+                            </div>
+                            <!-- 9. Râu xúc giác -->
+                            <div class="p-2.5 rounded-xl bg-white border border-sky-100 shadow-sm">
+                                <label class="block text-[11px] font-extrabold text-slate-700 mb-1">9. Râu xúc giác trên đầu</label>
+                                <select id="inp-hasAntennae" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800">
+                                    <option value="Có">Có râu xúc giác</option>
+                                    <option value="Không">Không có râu</option>
+                                </select>
+                            </div>
+                            <!-- 10. Lông bao phủ -->
+                            <div class="p-2.5 rounded-xl bg-white border border-sky-100 shadow-sm">
+                                <label class="block text-[11px] font-extrabold text-slate-700 mb-1">10. Lông vũ / Lông mao</label>
+                                <select id="inp-hasFur" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800">
+                                    <option value="Không">Không có lông</option>
+                                    <option value="Có">Có lông bao phủ</option>
+                                </select>
+                            </div>
+                            <!-- 11. Cơ quan hô hấp -->
+                            <div class="p-2.5 rounded-xl bg-white border border-sky-100 shadow-sm">
+                                <label class="block text-[11px] font-extrabold text-slate-700 mb-1">11. Cơ quan hô hấp</label>
+                                <select id="inp-respiration" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800">
+                                    <option value="Mang">Hô hấp bằng mang</option>
+                                    <option value="Phổi / Ống khí / Da">Phổi, ống khí hoặc da</option>
+                                </select>
+                            </div>
+                            <!-- 12. Cách di chuyển -->
+                            <div class="p-2.5 rounded-xl bg-white border border-sky-100 shadow-sm">
+                                <label class="block text-[11px] font-extrabold text-slate-700 mb-1">12. Cách di chuyển chính</label>
+                                <select id="inp-locomotion" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800">
+                                    <option value="Bò / Đi / Bay">Bò, đi, nhảy hoặc bay</option>
+                                    <option value="Chuyên bơi lội">Chuyên bơi lội dưới nước</option>
+                                </select>
+                            </div>
+                            <!-- 13. Sinh sản -->
+                            <div class="p-2.5 rounded-xl bg-white border border-sky-100 shadow-sm">
+                                <label class="block text-[11px] font-extrabold text-slate-700 mb-1">13. Hình thức sinh sản</label>
+                                <select id="inp-reproduction" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800">
+                                    <option value="Đẻ trứng">Đẻ trứng</option>
+                                    <option value="Đẻ con">Đẻ con (nuôi con bằng sữa)</option>
+                                </select>
+                            </div>
+                            <!-- 14. Thân nhiệt -->
+                            <div class="p-2.5 rounded-xl bg-white border border-sky-100 shadow-sm">
+                                <label class="block text-[11px] font-extrabold text-slate-700 mb-1">14. Đặc điểm thân nhiệt</label>
+                                <select id="inp-temperature" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800">
+                                    <option value="Biến nhiệt">Biến nhiệt</option>
+                                    <option value="Hằng nhiệt">Hằng nhiệt</option>
+                                </select>
+                            </div>
+                            <!-- 15. Kiểu dinh dưỡng -->
+                            <div class="p-2.5 rounded-xl bg-white border border-sky-100 shadow-sm">
+                                <label class="block text-[11px] font-extrabold text-slate-700 mb-1">15. Kiểu dinh dưỡng</label>
+                                <select id="inp-nutrition" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800">
+                                    <option value="Dị dưỡng (Động vật)">Dị dưỡng (Động vật)</option>
+                                    <option value="Tự dưỡng (Thực vật)">Tự dưỡng (Thực vật)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-sm sm:text-base shadow-lg shadow-teal-600/25 flex items-center justify-center gap-2 transition-all active:scale-[0.99]">
+                        <i class="fa-solid fa-paper-plane"></i>
+                        <span>Nạp Dữ Liệu Sinh Vật Vào Kho Của Lớp</span>
+                    </button>
+                </form>
+            </div>
+
+            <!-- CỘT PHẢI (5/12): KHUNG QUAN SÁT HÌNH THÁI NGOÀI + KHO DỮ LIỆU ĐÃ CỨU HỘ -->
+            <div class="lg:col-span-5 space-y-5">
+                <!-- 1. KHUNG QUAN SÁT MẪU VẬT TRỰC TIẾP (LUÔN HIỂN THỊ RÕ NÉT) -->
+                <div class="bio-panel rounded-3xl p-4 sm:p-5 space-y-3.5 border-2 border-amber-200/80 bg-gradient-to-b from-emerald-50/60 to-amber-50/40">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-8 h-8 rounded-xl bg-teal-600 text-white flex items-center justify-center text-sm shadow-sm">
+                                <i class="fa-solid fa-microscope"></i>
+                            </span>
+                            <div>
+                                <h3 class="text-sm font-black text-teal-950">Quan sát hình thái ngoài</h3>
+                                <p class="text-[11px] font-semibold text-teal-700">Chọn mẫu vật để đối chiếu 15 đặc điểm</p>
+                            </div>
+                        </div>
+                        <span id="obs-shape-badge" class="px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-xs font-extrabold shrink-0">
+                            Thân dài
+                        </span>
+                    </div>
+
+                    <!-- Thanh chọn nhanh mẫu vật quan sát -->
+                    <div id="obs-selector-pills" class="flex flex-wrap gap-1.5"></div>
+
+                    <!-- Khung hiển thị hình vẽ khoa học mẫu vật -->
+                    <div class="rounded-2xl bg-white border border-teal-200 p-4 flex flex-col items-center justify-center relative overflow-hidden shadow-inner min-h-[210px]">
+                        <div id="obs-artwork-stage" class="w-44 h-40 sm:w-52 sm:h-44 flex items-center justify-center"></div>
+                        <div class="text-center mt-2">
+                            <h4 id="obs-species-name" class="text-lg font-black text-slate-900">Tôm sú</h4>
+                            <p id="obs-species-phylum" class="text-xs font-bold text-teal-700">Chân khớp – Giáp xác</p>
+                        </div>
+                        <div id="obs-quick-tags" class="flex flex-wrap justify-center gap-1.5 mt-2.5"></div>
+                    </div>
+
+                    <!-- Khung Ghi chú Sinh học & Nhận dạng -->
+                    <div class="rounded-2xl bg-white border-2 border-teal-300/70 p-3.5 space-y-1.5">
+                        <div class="text-center text-xs font-black tracking-wide text-amber-800 uppercase">
+                            <i class="fa-solid fa-magnifying-glass-chart mr-1"></i> Ghi chú Sinh học &amp; Nhận dạng
+                        </div>
+                        <p id="obs-species-notes" class="text-xs text-slate-700 leading-relaxed text-center font-medium"></p>
+                    </div>
+                </div>
+
+                <!-- 2. KHO DỮ LIỆU SINH VẬT ĐÃ CỨU HỘ (LIVE DATABASE LOG) -->
+                <div class="bio-panel rounded-3xl p-4 sm:p-5 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-black text-slate-900 flex items-center gap-2">
+                            <i class="fa-solid fa-database text-emerald-600"></i> Kho Dữ Liệu Đã Cứu Hộ
+                        </h3>
+                        <span id="mini-db-count" class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black">8 loài</span>
+                    </div>
+                    <div id="mini-db-list" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================= -->
+        <!-- PHÂN KHU 2: PHÒNG HỒ SƠ SINH HỌC (POSTER INFOGRAPHIC ĐỘNG)    -->
+        <!-- ============================================================= -->
+        <section id="zone2" class="hidden space-y-5">
+            <div class="bio-panel rounded-3xl p-5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+                <div>
+                    <span class="inline-block px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-800 text-[11px] font-black uppercase tracking-wider">Phân khu 2 • Phòng Hồ Sơ Sinh Học</span>
+                    <h2 class="text-xl font-black text-slate-900 mt-1">Thư Viện Thẻ Sinh Vật Tự Động</h2>
+                    <p class="text-xs text-slate-600 font-medium">Nhấn vào bất kỳ thẻ loài nào để mở Poster Infographic 3 cột chi tiết.</p>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <div class="relative">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                        <input type="text" id="profile-search" oninput="renderProfiles()" placeholder="Tìm tên loài sinh vật..." class="w-full sm:w-56 pl-9 pr-3.5 py-2.5 rounded-xl bg-white border border-teal-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500">
+                    </div>
+                    <select id="profile-filter" onchange="renderProfiles()" class="px-3.5 py-2.5 rounded-xl bg-white border border-teal-200 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500">
+                        <option value="all">Tất cả sinh vật</option>
+                        <option value="hasLegs">Nhóm Có chân</option>
+                        <option value="noLegs">Nhóm Không có chân</option>
+                        <option value="backbone">Có xương sống</option>
+                        <option value="noBackbone">Không có xương sống</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="profiles-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+        </section>
+
+        <!-- ============================================================= -->
+        <!-- PHÂN KHU 3: ĐẤU TRƯỜNG PHÂN LOẠI & SƠ ĐỒ TƯ DUY MINDMAP       -->
+        <!-- ============================================================= -->
+        <section id="zone3" class="hidden space-y-5">
+            <!-- Thanh điều khiển bộ mẫu (Chỉ giữ 2 nút theo yêu cầu) -->
+            <div class="bio-panel rounded-3xl p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
+                <div>
+                    <span class="inline-block px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-black uppercase tracking-wider">Phân khu 3 • Thực Hành Khóa Lưỡng Phân</span>
+                    <h2 class="text-lg sm:text-xl font-black text-slate-900 mt-1">Đấu Trường Phân Loại Kéo - Thả &amp; Vẽ Sơ Đồ Mindmap</h2>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
+                    <button type="button" onclick="initArena('sgk')" class="flex-1 md:flex-none px-4 py-2.5 rounded-2xl bg-teal-600 hover:bg-teal-500 text-white text-xs sm:text-sm font-extrabold shadow-sm flex items-center justify-center gap-1.5 transition-all">
+                        <i class="fa-solid fa-layer-group"></i>
+                        <span>Bộ 6 con vật chuẩn</span>
+                    </button>
+                    <button type="button" onclick="initArena('random')" class="flex-1 md:flex-none px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-white text-xs sm:text-sm font-extrabold shadow-sm flex items-center justify-center gap-1.5 transition-all">
+                        <i class="fa-solid fa-shuffle"></i>
+                        <span>Bốc ngẫu nhiên 6 loài</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- KHU VỰC TƯƠNG TÁC PHÂN TÁCH NHÁNH -->
+            <div class="bio-panel rounded-3xl p-4 sm:p-6 space-y-4">
+                <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 bg-gradient-to-r from-teal-50 to-sky-50 border border-teal-200 rounded-2xl p-3.5">
+                    <div class="space-y-1">
+                        <div class="text-[11px] font-black uppercase tracking-wider text-teal-700">
+                            <i class="fa-solid fa-bullseye mr-1"></i> Đang phân tách nhánh:
+                            <span id="arena-active-node-label" class="px-2 py-0.5 rounded-lg bg-amber-200 text-amber-950 ml-1">Tất cả 6 sinh vật</span>
+                        </div>
+                        <p class="text-xs text-slate-600 font-medium">Chọn 1 câu hỏi đặc điểm đối lập phù hợp, rồi kéo-thả (hoặc bấm nút Nhánh A / B trên điện thoại).</p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="arena-criterion-select" onchange="applySelectedCriterion()" class="flex-1 sm:flex-none min-w-[230px] px-3.5 py-2.5 rounded-xl bg-white border-2 border-teal-300 text-xs sm:text-sm font-extrabold text-teal-950 focus:outline-none focus:border-teal-600"></select>
+                        <button type="button" onclick="suggestSmartCriterion()" class="px-3.5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 text-xs font-black flex items-center gap-1.5 shadow-sm transition-all" title="Hệ thống tự chọn câu hỏi phân tách tối ưu nhất">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> Gợi ý
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Khay thẻ sinh vật chờ phân loại -->
+                <div id="arena-source-tray" class="p-3.5 rounded-2xl bg-slate-50/90 border-2 border-dashed border-slate-300 min-h-[120px]">
+                    <div class="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-2.5 flex items-center justify-between">
+                        <span><i class="fa-solid fa-hand-pointer mr-1"></i> Sinh vật cần phân loại trong nhánh này</span>
+                        <span id="arena-remaining-count" class="px-2 py-0.5 rounded-full bg-teal-100 text-teal-800">0 loài</span>
+                    </div>
+                    <div id="arena-cards-pool" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5"></div>
+                </div>
+
+                <!-- 2 Hộp thả Nhánh A & Nhánh B -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Nhánh A (Màu Cam rực rỡ) -->
+                    <div id="drop-zone-a" ondragover="allowDrop(event, 'a')" ondragleave="leaveDrop('a')" ondrop="handleDrop(event, 'a')" class="p-4 rounded-2xl bg-orange-50/70 border-2 border-dashed border-orange-400 min-h-[160px] transition-all flex flex-col">
+                        <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-orange-200 mb-3">
+                            <div class="flex items-center gap-2">
+                                <span class="w-7 h-7 rounded-xl bg-orange-500 text-white font-black text-xs flex items-center justify-center shadow-sm">A</span>
+                                <span id="branch-a-title" class="text-sm font-black text-orange-950">Có chân</span>
+                            </div>
+                            <span id="branch-a-count" class="px-2 py-0.5 rounded-full bg-orange-200 text-orange-950 text-[11px] font-black">0</span>
+                        </div>
+                        <div id="drop-zone-a-items" class="grid grid-cols-2 sm:grid-cols-3 gap-2 flex-1 content-start"></div>
+                    </div>
+
+                    <!-- Nhánh B (Màu Xanh dương tươi) -->
+                    <div id="drop-zone-b" ondragover="allowDrop(event, 'b')" ondragleave="leaveDrop('b')" ondrop="handleDrop(event, 'b')" class="p-4 rounded-2xl bg-sky-50/75 border-2 border-dashed border-sky-400 min-h-[160px] transition-all flex flex-col">
+                        <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-sky-200 mb-3">
+                            <div class="flex items-center gap-2">
+                                <span class="w-7 h-7 rounded-xl bg-sky-500 text-white font-black text-xs flex items-center justify-center shadow-sm">B</span>
+                                <span id="branch-b-title" class="text-sm font-black text-sky-950">Không có chân</span>
+                            </div>
+                            <span id="branch-b-count" class="px-2 py-0.5 rounded-full bg-sky-200 text-sky-950 text-[11px] font-black">0</span>
+                        </div>
+                        <div id="drop-zone-b-items" class="grid grid-cols-2 sm:grid-cols-3 gap-2 flex-1 content-start"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- KHU VỰC SƠ ĐỒ TƯ DUY KHÓA LƯỠNG PHÂN (MINDMAP TRỰC QUAN + FULLSCREEN) -->
+            <div id="mindmap-panel" class="bio-panel rounded-3xl p-4 sm:p-5 space-y-3 transition-all">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-teal-100 pb-3 shrink-0">
+                    <div>
+                        <h3 class="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2">
+                            <span class="w-8 h-8 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center text-sm">
+                                <i class="fa-solid fa-diagram-project"></i>
+                            </span>
+                            Sơ Đồ Tư Duy Khóa Lưỡng Phân (Mindmap Trực Quan)
+                        </h3>
+                        <p class="text-[11px] sm:text-xs text-slate-600 font-medium mt-0.5">
+                            Nhấn vào nhánh đang nhấp nháy để chia tiếp. Nhấn <strong>Phóng to</strong> để xem tràn toàn màn hình (ESC để thoát).
+                        </p>
+                    </div>
+
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <span id="tree-completion-badge" class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-black">0% (0/6)</span>
+                        <div class="inline-flex items-center bg-slate-100 rounded-xl p-1 border border-slate-200">
+                            <button type="button" onclick="adjustMindmapZoom(-0.1)" class="w-7 h-7 rounded-lg hover:bg-white text-slate-700 text-xs font-black flex items-center justify-center" title="Thu nhỏ"><i class="fa-solid fa-minus"></i></button>
+                            <span id="mindmap-zoom-label" class="px-2 text-[11px] font-extrabold text-slate-700 min-w-[44px] text-center">100%</span>
+                            <button type="button" onclick="adjustMindmapZoom(0.1)" class="w-7 h-7 rounded-lg hover:bg-white text-slate-700 text-xs font-black flex items-center justify-center" title="Phóng to"><i class="fa-solid fa-plus"></i></button>
+                            <button type="button" onclick="fitMindmapToScreen()" class="px-2 h-7 rounded-lg hover:bg-white text-teal-700 text-[10px] font-extrabold" title="Tự động thu phóng vừa trọn khung hình">Vừa khung</button>
+                            <button type="button" onclick="resetMindmapZoom()" class="px-2 h-7 rounded-lg hover:bg-white text-slate-600 text-[10px] font-bold" title="Khôi phục tỷ lệ 100%">1:1</button>
+                        </div>
+                        <button type="button" onclick="toggleMindmapFullscreen()" id="mindmap-fs-btn" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition-all">
+                            <i class="fa-solid fa-expand"></i>
+                            <span class="hidden sm:inline">Phóng to</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Bảng vẽ Mindmap có thể cuộn và tự co giãn khi toàn màn hình -->
+                <div id="live-tree-scroll" class="mindmap-grid-bg rounded-2xl border-2 border-slate-200 overflow-auto min-h-[380px] max-h-[560px] p-4 relative">
+                    <div id="live-tree-container" class="relative origin-top-left transition-transform duration-200"></div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ================================================================= -->
+    <!-- MODAL 1: CỔNG CHỌN TRƯỜNG & LỚP (TRANG CHỦ / ĐỔI LỚP)             -->
+    <!-- ================================================================= -->
+    <div id="portal-modal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl border-2 border-teal-400 my-auto">
+            <div class="bg-gradient-to-r from-teal-700 via-emerald-600 to-sky-600 p-5 text-white text-center relative">
+                <div class="w-14 h-14 rounded-2xl bg-white/20 backdrop-blur-md mx-auto flex items-center justify-center text-2xl mb-2.5 shadow-inner border border-white/30">
+                    <i class="fa-solid fa-building-columns"></i>
+                </div>
+                <h2 id="portal-modal-title" class="text-lg sm:text-xl font-black tracking-tight">CỔNG KHÔNG GIAN LỚP HỌC</h2>
+                <p id="portal-modal-subtitle" class="text-xs text-emerald-50 font-medium mt-1">Chọn Trường và Lớp để quản lý dữ liệu sinh vật độc lập</p>
+            </div>
+
+            <form onsubmit="handlePortalEnter(event)" class="p-5 sm:p-6 space-y-4">
+                <div id="portal-school-wrapper">
+                    <label class="block text-xs font-extrabold text-slate-700 mb-1.5">
+                        <i class="fa-solid fa-school text-teal-600 mr-1"></i> Chọn Trường THCS (3 trường thí điểm)
+                    </label>
+                    <select id="portal-school-select" class="w-full px-4 py-3 rounded-xl bg-teal-50/70 border-2 border-teal-200 text-sm font-bold text-slate-900 focus:outline-none focus:border-teal-600">
+                        <option value="NHT">Trường THCS Nguyễn Hữu Thọ</option>
+                        <option value="NTT">Trường THCS Nguyễn Thị Thập</option>
+                        <option value="HTP">Trường THCS Huỳnh Tấn Phát</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-extrabold text-slate-700 mb-1.5">
+                        <i class="fa-solid fa-users text-amber-500 mr-1"></i> Chọn Lớp quản lý
+                    </label>
+                    <select id="portal-class-select" class="w-full px-4 py-3 rounded-xl bg-amber-50/60 border-2 border-amber-200 text-sm font-bold text-slate-900 focus:outline-none focus:border-amber-500">
+                        <option value="6/1">Lớp 6/1</option>
+                        <option value="6/2">Lớp 6/2</option>
+                        <option value="6/3">Lớp 6/3</option>
+                        <option value="6/4">Lớp 6/4</option>
+                        <option value="6/5">Lớp 6/5</option>
+                        <option value="6/6">Lớp 6/6</option>
+                        <option value="6/7">Lớp 6/7</option>
+                        <option value="6/8">Lớp 6/8</option>
+                        <option value="6/9">Lớp 6/9</option>
+                        <option value="6/10">Lớp 6/10</option>
+                        <option value="6/11">Lớp 6/11</option>
+                        <option value="6/12">Lớp 6/12</option>
+                        <option value="ALL">Xem chung Toàn trường</option>
+                    </select>
+                </div>
+
+                <div id="portal-teacher-wrapper">
+                    <label class="block text-xs font-extrabold text-slate-700 mb-1.5">
+                        <i class="fa-solid fa-chalkboard-user text-sky-600 mr-1"></i> Tên Giáo viên phụ trách (Không bắt buộc)
+                    </label>
+                    <input type="text" id="portal-teacher-input" placeholder="VD: Thầy Nguyễn Văn Mạnh" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-semibold focus:outline-none focus:border-teal-600">
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" onclick="closePortalModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold">
+                        Đóng
+                    </button>
+                    <button type="submit" class="flex-1 py-2.5 px-5 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white font-black text-sm shadow-md">
+                        Vào Không Gian Lớp <i class="fa-solid fa-arrow-right ml-1"></i>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- MODAL 2: QUẢN LÝ & ĐỒNG BỘ GOOGLE SHEETS CSV THEO TỪNG LỚP        -->
+    <!-- ================================================================= -->
+    <div id="csv-modal" class="fixed inset-0 z-50 hidden bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border-2 border-amber-400 space-y-4 my-auto">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+                <div>
+                    <h3 class="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-cloud-arrow-down text-amber-500"></i> Quản Lý Liên Kết CSV Theo Từng Lớp
+                    </h3>
+                    <p class="text-[11px] font-bold text-teal-700 mt-0.5">
+                        Đang cấu hình cho: <span id="csv-modal-workspace-label" class="text-amber-700">THCS Nguyễn Hữu Thọ • Lớp 6/1</span>
+                    </p>
+                </div>
+                <button type="button" onclick="closeCsvModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-teal-50/70 border border-teal-200 space-y-2.5">
+                <p class="text-xs text-slate-700 leading-relaxed">
+                    Mỗi lớp dùng 1 trang tính Google Sheets riêng: chọn <strong>Tệp ➔ Chia sẻ ➔ Công bố lên web ➔ Định dạng .CSV</strong> rồi dán vào ô bên dưới. Hệ thống sẽ tự lưu riêng cho lớp này và tự động đính kèm vào <strong>Link Lớp</strong> khi gửi học sinh.
+                </p>
+                <input type="url" id="csv-url-input" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv" class="w-full px-4 py-3 rounded-xl bg-white border-2 border-teal-300 text-xs font-semibold focus:outline-none focus:border-teal-600">
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <button type="button" onclick="copySampleCsvTemplate()" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-bold">
+                            <i class="fa-solid fa-copy mr-1"></i> Copy mẫu cột CSV
+                        </button>
+                        <button type="button" onclick="removeCsvForCurrentClass()" class="px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold">
+                            <i class="fa-solid fa-trash-can mr-1"></i> Gỡ link lớp này
+                        </button>
+                    </div>
+                    <button type="button" onclick="syncFromGoogleSheetCsv(false)" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-extrabold text-xs sm:text-sm shadow-sm">
+                        <i class="fa-solid fa-floppy-disk mr-1"></i> Lưu &amp; Đồng bộ lớp này
+                    </button>
+                </div>
+            </div>
+
+            <!-- Danh sách quản lý các lớp đã gắn CSV trong trường -->
+            <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                    <h4 class="text-xs font-black uppercase tracking-wider text-slate-700">
+                        <i class="fa-solid fa-list-check text-teal-600 mr-1"></i> Các lớp đã gắn nguồn CSV tại <span id="csv-school-list-title" class="text-teal-800">THCS Nguyễn Hữu Thọ</span>
+                    </h4>
+                    <span id="csv-saved-count-badge" class="px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 text-[10px] font-black">0 lớp</span>
+                </div>
+                <div id="saved-class-csv-list" class="space-y-2 max-h-44 overflow-y-auto pr-1"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- MODAL 3: CHIA SẺ LINK LỚP THÔNG MINH (CHỐNG LỖI SANDBOX/ERROR)    -->
+    <!-- ================================================================= -->
+    <div id="share-link-modal" class="fixed inset-0 z-50 hidden bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-xl w-full p-5 sm:p-6 shadow-2xl border-2 border-teal-400 space-y-4 my-auto">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+                <h3 class="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2">
+                    <i class="fa-solid fa-share-nodes text-teal-600"></i> Tạo Đường Link Vào Thẳng Lớp
+                </h3>
+                <button type="button" onclick="closeShareLinkModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div id="preview-sandbox-notice" class="hidden p-3 rounded-2xl bg-amber-50 border border-amber-300 text-xs text-amber-900 leading-relaxed">
+                <strong><i class="fa-solid fa-triangle-exclamation mr-1"></i> Lưu ý khi đang xem bản Preview:</strong> Đường dẫn tạm trong khung Xem trước không mở được trực tiếp ở máy khác (sẽ báo Error). Thầy hãy tải tệp <code>index.html</code> lên <strong>GitHub Pages</strong> (hoặc Google Sites), rồi dán đường link trang chủ thật vào ô số 1 bên dưới — hệ thống sẽ ghi nhớ vĩnh viễn và tạo Link Lớp chuẩn xác!
+            </div>
+
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-extrabold text-slate-700 mb-1">1. Đường link máy chủ chính (GitHub Pages / Google Sites)</label>
+                    <input type="url" id="share-base-url-input" oninput="updateGeneratedClassLink()" placeholder="https://ten-cua-thay.github.io/tram-cuu-ho-sinh-vat/" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-semibold focus:outline-none focus:border-teal-600">
+                </div>
+                <div>
+                    <label class="block text-xs font-extrabold text-slate-700 mb-1">2. Link riêng của lớp (tự động gắn Mã Trường + Lớp + CSV nếu có)</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="share-final-url-output" readonly class="flex-1 px-3.5 py-2.5 rounded-xl bg-teal-50 border-2 border-teal-300 text-xs font-bold text-teal-950">
+                        <button type="button" onclick="copyGeneratedClassLink()" class="px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-black shrink-0 shadow-sm">
+                            <i class="fa-solid fa-copy mr-1"></i> Sao chép
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- MODAL 4: POSTER INFOGRAPHIC HỒ SƠ SINH HỌC 3 CỘT                  -->
+    <!-- ================================================================= -->
+    <div id="poster-modal" class="fixed inset-0 z-50 hidden bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-4xl w-full overflow-hidden shadow-2xl border-4 border-teal-500 my-auto">
+            <div class="bg-gradient-to-r from-teal-700 via-emerald-600 to-teal-700 px-5 py-3.5 flex items-center justify-between text-white">
+                <div class="flex items-center gap-2">
+                    <span class="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-900 text-[11px] font-black uppercase">Hồ sơ sinh học</span>
+                    <span id="poster-header-team" class="text-xs font-semibold text-emerald-100">Mẫu chuẩn hệ thống</span>
+                </div>
+                <button type="button" onclick="closePosterModal()" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center text-white">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div id="poster-content-body" class="p-5 sm:p-6 bg-gradient-to-br from-emerald-50/50 via-white to-amber-50/50"></div>
+        </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- VÙNG HIỂN THỊ THÔNG BÁO (TOAST - THAY THẾ ALERT)                  -->
+    <!-- ================================================================= -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-[80] space-y-2 pointer-events-none max-w-sm"></div>
+
+    <!-- ================================================================= -->
+    <!-- TOÀN BỘ MÃ XỬ LÝ JAVASCRIPT                                       -->
+    <!-- ================================================================= -->
+    <script>
+        // ====================================================================
+        // 1. CẤU HÌNH 3 TRƯỜNG THÍ ĐIỂM & TRẠNG THÁI KHÔNG GIAN LÀM VIỆC
+        // ====================================================================
+        const SCHOOLS_CONFIG = {
+            NHT: { code: 'NHT', name: 'THCS Nguyễn Hữu Thọ' },
+            NTT: { code: 'NTT', name: 'THCS Nguyễn Thị Thập' },
+            HTP: { code: 'HTP', name: 'THCS Huỳnh Tấn Phát' }
+        };
+
+        let currentWorkspace = {
+            schoolCode: 'NHT',
+            className: '6/1',
+            teacherName: ''
+        };
+
+        // ====================================================================
+        // 2. BỘ HÌNH VẼ KHOA HỌC SVG SẮC NÉT CHO CÁC LOÀI SINH VẬT
+        // ====================================================================
+        const SVG_ARTWORKS = {
+            shrimp: `<svg viewBox="0 0 220 170" class="w-full h-full drop-shadow-md">
+                <defs>
+                    <linearGradient id="shrimpGrad" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#fb923c"/><stop offset="55%" stop-color="#ea580c"/><stop offset="100%" stop-color="#9a3412"/>
+                    </linearGradient>
+                </defs>
+                <!-- Râu dài -->
+                <path d="M52 68 Q18 28 8 42 M54 74 Q20 48 6 70" fill="none" stroke="#c2410c" stroke-width="2.4" stroke-linecap="round"/>
+                <!-- Đuôi quạt -->
+                <path d="M174 114 L206 100 L198 122 L208 138 L172 126 Z" fill="#f97316" stroke="#9a3412" stroke-width="2"/>
+                <!-- Thân cong chia đốt (bụng phát triển) -->
+                <path d="M46 74 C66 44, 128 44, 166 78 C184 94, 186 116, 172 124 C150 112, 146 94, 124 88 C94 82, 68 94, 48 88 Z" fill="url(#shrimpGrad)" stroke="#7c2d12" stroke-width="2.5"/>
+                <!-- Vạch đốt bụng -->
+                <path d="M98 54 Q94 74 96 86 M122 57 Q116 74 118 87 M145 66 Q137 81 138 93 M163 82 Q154 94 155 106" fill="none" stroke="#ffedd5" stroke-width="2.2" opacity="0.8"/>
+                <!-- 10 chân ngực & chân bụng -->
+                <path d="M62 88 L52 122 M74 88 L66 126 M86 87 L81 125 M98 87 L96 122 M110 88 L112 119 M132 95 L136 118 M146 102 L150 122" stroke="#9a3412" stroke-width="2.6" stroke-linecap="round"/>
+                <!-- Mắt đen -->
+                <circle cx="58" cy="68" r="4.5" fill="#0f172a"/><circle cx="56.8" cy="66.5" r="1.4" fill="#ffffff"/>
+            </svg>`,
+
+            crab: `<svg viewBox="0 0 220 170" class="w-full h-full drop-shadow-md">
+                <!-- 8 chân bò 2 bên -->
+                <g stroke="#991b1b" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M72 86 L40 78 L24 98"/><path d="M72 96 L36 98 L22 120"/><path d="M76 106 L44 118 L34 140"/><path d="M84 114 L58 134 L54 152"/>
+                    <path d="M148 86 L180 78 L196 98"/><path d="M148 96 L184 98 L198 120"/><path d="M144 106 L176 118 L186 140"/><path d="M136 114 L162 134 L166 152"/>
+                </g>
+                <!-- 2 càng to phía trước -->
+                <path d="M84 74 Q56 44 68 24 Q82 32 82 48 Q94 34 94 56 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="2.5"/>
+                <path d="M136 74 Q164 44 152 24 Q138 32 138 48 Q126 34 126 56 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="2.5"/>
+                <!-- Mai cua ngắn dẹp -->
+                <ellipse cx="110" cy="96" rx="44" ry="30" fill="#ef4444" stroke="#7f1d1d" stroke-width="3"/>
+                <ellipse cx="110" cy="92" rx="30" ry="18" fill="#f87171" opacity="0.45"/>
+                <!-- Mắt trên cuống -->
+                <line x1="96" y1="68" x2="92" y2="56" stroke="#7f1d1d" stroke-width="3"/>
+                <line x1="124" y1="68" x2="128" y2="56" stroke="#7f1d1d" stroke-width="3"/>
+                <circle cx="92" cy="54" r="5" fill="#0f172a"/><circle cx="128" cy="54" r="5" fill="#0f172a"/>
+                <circle cx="90.5" cy="52.5" r="1.5" fill="#fff"/><circle cx="126.5" cy="52.5" r="1.5" fill="#fff"/>
+            </svg>`,
+
+            spider: `<svg viewBox="0 0 220 170" class="w-full h-full drop-shadow-md">
+                <!-- 8 chân mảnh 2 bên -->
+                <g stroke="#334155" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M96 74 L60 40 L34 62"/><path d="M94 84 L50 68 L26 92"/><path d="M94 94 L52 104 L30 132"/><path d="M98 102 L68 134 L54 156"/>
+                    <path d="M124 74 L160 40 L186 62"/><path d="M126 84 L170 68 L194 92"/><path d="M126 94 L168 104 L190 132"/><path d="M122 102 L152 134 L166 156"/>
+                </g>
+                <!-- Bụng tròn -->
+                <ellipse cx="110" cy="112" rx="26" ry="30" fill="#475569" stroke="#0f172a" stroke-width="2.5"/>
+                <path d="M98 104 Q110 116 122 104 M100 120 Q110 130 120 120" fill="none" stroke="#cbd5e1" stroke-width="2"/>
+                <!-- Đầu ngực -->
+                <circle cx="110" cy="74" r="18" fill="#1e293b" stroke="#0f172a" stroke-width="2.5"/>
+                <!-- Cụm mắt đơn -->
+                <circle cx="102" cy="64" r="2.8" fill="#f8fafc"/><circle cx="110" cy="62" r="3.2" fill="#f8fafc"/><circle cx="118" cy="64" r="2.8" fill="#f8fafc"/>
+                <circle cx="102" cy="64" r="1.3" fill="#0f172a"/><circle cx="110" cy="62" r="1.5" fill="#0f172a"/><circle cx="118" cy="64" r="1.3" fill="#0f172a"/>
+            </svg>`,
+
+            dragonfly: `<svg viewBox="0 0 220 170" class="w-full h-full drop-shadow-md">
+                <!-- 4 cánh màng dài trong suốt -->
+                <ellipse cx="64" cy="64" rx="48" ry="13" transform="rotate(-14 64 64)" fill="#bae6fd" fill-opacity="0.72" stroke="#0284c7" stroke-width="2"/>
+                <ellipse cx="156" cy="64" rx="48" ry="13" transform="rotate(14 156 64)" fill="#bae6fd" fill-opacity="0.72" stroke="#0284c7" stroke-width="2"/>
+                <ellipse cx="68" cy="90" rx="44" ry="12" transform="rotate(10 68 90)" fill="#e0f2fe" fill-opacity="0.78" stroke="#0369a1" stroke-width="2"/>
+                <ellipse cx="152" cy="90" rx="44" ry="12" transform="rotate(-10 152 90)" fill="#e0f2fe" fill-opacity="0.78" stroke="#0369a1" stroke-width="2"/>
+                <!-- 6 chân nhỏ dưới ngực -->
+                <path d="M102 68 L88 80 M118 68 L132 80 M104 78 L92 92 M116 78 L128 92" stroke="#0f766e" stroke-width="2.2" stroke-linecap="round"/>
+                <!-- Bụng dài thanh mảnh -->
+                <rect x="105" y="80" width="10" height="78" rx="5" fill="#0d9488" stroke="#115e59" stroke-width="2"/>
+                <path d="M105 98 H115 M105 114 H115 M105 130 H115 M105 144 H115" stroke="#fef08a" stroke-width="2"/>
+                <!-- Ngực & Đầu mắt kép to -->
+                <ellipse cx="110" cy="68" rx="11" ry="16" fill="#14b8a6" stroke="#115e59" stroke-width="2"/>
+                <circle cx="102" cy="44" r="9" fill="#0ea5e9" stroke="#0c4a6e" stroke-width="2"/>
+                <circle cx="118" cy="44" r="9" fill="#0ea5e9" stroke="#0c4a6e" stroke-width="2"/>
+                <circle cx="110" cy="46" r="7" fill="#0f766e"/>
+            </svg>`,
+
+            fish: `<svg viewBox="0 0 220 170" class="w-full h-full drop-shadow-md">
+                <!-- Vây lưng có gai -->
+                <path d="M72 56 Q112 24 148 54 L142 66 L72 66 Z" fill="#0d9488" stroke="#115e59" stroke-width="2.2"/>
+                <!-- Đuôi cá -->
+                <path d="M168 86 L204 56 L194 86 L204 116 Z" fill="#14b8a6" stroke="#115e59" stroke-width="2.2"/>
+                <!-- Vây bụng -->
+                <path d="M96 116 L112 138 L126 116 Z" fill="#2dd4bf" stroke="#115e59" stroke-width="2"/>
+                <!-- Thân cá thuôn dài -->
+                <ellipse cx="104" cy="86" rx="70" ry="34" fill="#5eead4" stroke="#115e59" stroke-width="3"/>
+                <!-- Vảy cá xếp ngói rõ ràng -->
+                <g fill="none" stroke="#0f766e" stroke-width="1.8" opacity="0.75">
+                    <path d="M88 68 A10 10 0 0 1 88 86 M104 68 A10 10 0 0 1 104 86 M120 68 A10 10 0 0 1 120 86 M136 72 A10 10 0 0 1 136 90"/>
+                    <path d="M96 84 A10 10 0 0 1 96 102 M112 84 A10 10 0 0 1 112 102 M128 84 A10 10 0 0 1 128 102 M144 84 A10 10 0 0 1 144 100"/>
+                </g>
+                <!-- Nắp mang & Mắt -->
+                <path d="M68 62 Q78 86 68 110" fill="none" stroke="#115e59" stroke-width="2.6"/>
+                <circle cx="52" cy="78" r="6.5" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+                <circle cx="51" cy="78" r="3.2" fill="#0f172a"/>
+                <path d="M35 90 Q46 95 54 90" fill="none" stroke="#115e59" stroke-width="2.5" stroke-linecap="round"/>
+            </svg>`,
+
+            eel: `<svg viewBox="0 0 220 170" class="w-full h-full drop-shadow-md">
+                <!-- Thân lươn dài trơn không vảy uốn lượn -->
+                <path d="M30 88 C55 44, 96 44, 114 88 C132 132, 168 128, 198 84" fill="none" stroke="#b45309" stroke-width="22" stroke-linecap="round"/>
+                <path d="M30 88 C55 44, 96 44, 114 88 C132 132, 168 128, 198 84" fill="none" stroke="#f59e0b" stroke-width="14" stroke-linecap="round"/>
+                <path d="M36 92 C58 54, 92 54, 110 92 C128 128, 162 124, 188 88" fill="none" stroke="#fef3c7" stroke-width="4" stroke-linecap="round" opacity="0.8"/>
+                <!-- Đốm đặc trưng da trơn -->
+                <circle cx="62" cy="60" r="2.3" fill="#78350f"/><circle cx="88" cy="60" r="2.3" fill="#78350f"/>
+                <circle cx="128" cy="108" r="2.3" fill="#78350f"/><circle cx="156" cy="112" r="2.3" fill="#78350f"/>
+                <!-- Đầu & Mắt -->
+                <circle cx="29" cy="84" r="3.2" fill="#0f172a"/><circle cx="28" cy="83" r="1" fill="#fff"/>
+                <path d="M19 92 Q26 96 34 94" fill="none" stroke="#78350f" stroke-width="2" stroke-linecap="round"/>
+            </svg>`,
+
+            fly: `<svg viewBox="0 0 220 170" class="w-full h-full drop-shadow-md">
+                <!-- 2 cánh (1 đôi cánh) -->
+                <ellipse cx="70" cy="78" rx="40" ry="18" transform="rotate(-24 70 78)" fill="#e2e8f0" fill-opacity="0.78" stroke="#64748b" stroke-width="2"/>
+                <ellipse cx="150" cy="78" rx="40" ry="18" transform="rotate(24 150 78)" fill="#e2e8f0" fill-opacity="0.78" stroke="#64748b" stroke-width="2"/>
+                <!-- 6 chân -->
+                <g stroke="#1e293b" stroke-width="2.5" fill="none" stroke-linecap="round">
+                    <path d="M96 76 L72 64 M94 92 L66 106 M98 106 L78 134"/>
+                    <path d="M124 76 L148 64 M126 92 L154 106 M122 106 L142 134"/>
+                </g>
+                <!-- Bụng ánh xanh kim loại -->
+                <ellipse cx="110" cy="116" rx="22" ry="26" fill="#10b981" stroke="#065f46" stroke-width="2.5"/>
+                <ellipse cx="110" cy="80" rx="16" ry="18" fill="#047857" stroke="#064e3b" stroke-width="2.5"/>
+                <!-- Mắt đỏ nâu đặc trưng -->
+                <circle cx="101" cy="54" r="9" fill="#b91c1c" stroke="#450a0a" stroke-width="2"/>
+                <circle cx="119" cy="54" r="9" fill="#b91c1c" stroke="#450a0a" stroke-width="2"/>
+                <circle cx="110" cy="56" r="7" fill="#1e293b"/>
+            </svg>`,
+
+            frog: `<svg viewBox="0 0 220 170" class="w-full h-full drop-shadow-md">
+                <!-- 2 chân sau gập khỏe -->
+                <path d="M76 116 C40 100, 34 140, 68 146 L46 154" fill="#16a34a" stroke="#14532d" stroke-width="3" stroke-linecap="round"/>
+                <path d="M144 116 C180 100, 186 140, 152 146 L174 154" fill="#16a34a" stroke="#14532d" stroke-width="3" stroke-linecap="round"/>
+                <!-- Thân ếch ngắn bầu -->
+                <ellipse cx="110" cy="100" rx="44" ry="38" fill="#22c55e" stroke="#14532d" stroke-width="3"/>
+                <ellipse cx="110" cy="112" rx="26" ry="20" fill="#dcfce7"/>
+                <!-- 2 chân trước -->
+                <path d="M84 112 L74 144 M136 112 L146 144" stroke="#15803d" stroke-width="6" stroke-linecap="round"/>
+                <!-- Mắt lồi trên đỉnh đầu -->
+                <circle cx="88" cy="58" r="14" fill="#22c55e" stroke="#14532d" stroke-width="2.5"/>
+                <circle cx="132" cy="58" r="14" fill="#22c55e" stroke="#14532d" stroke-width="2.5"/>
+                <circle cx="88" cy="58" r="7" fill="#fef08a"/><circle cx="132" cy="58" r="7" fill="#fef08a"/>
+                <circle cx="88" cy="58" r="3.5" fill="#0f172a"/><circle cx="132" cy="58" r="3.5" fill="#0f172a"/>
+                <!-- Miệng cười rộng -->
+                <path d="M84 84 Q110 98 136 84" fill="none" stroke="#14532d" stroke-width="2.8" stroke-linecap="round"/>
+            </svg>`,
+
+            defaultBio: `<svg viewBox="0 0 220 170" class="w-full h-full drop-shadow-md">
+                <circle cx="110" cy="85" r="56" fill="#ccfbf1" stroke="#0d9488" stroke-width="3"/>
+                <path d="M110 42 C142 54, 148 96, 110 128 C72 96, 78 54, 110 42 Z" fill="#14b8a6" stroke="#115e59" stroke-width="2.5"/>
+                <path d="M110 48 L110 126 M110 78 L130 66 M110 94 L90 82" stroke="#f0fdfa" stroke-width="2.5" stroke-linecap="round"/>
+            </svg>`
+        };
+
+        // ====================================================================
+        // 3. KHO DỮ LIỆU MẪU CHUẨN 8 LOÀI (GỒM 6 LOÀI CHUẨN + TÔM SÚ + ẾCH ĐỒNG)
+        // ====================================================================
+        const SEED_ORGANISMS = [
+            {
+                id: 'seed-shrimp', isSeed: true, schoolCode: 'ALL', className: 'ALL',
+                name: 'Tôm sú', svgKey: 'shrimp', imageUrl: '',
+                phylum: 'Chân khớp - Giáp xác', habitat: 'Nước mặn / Nước lợ',
+                hasLegs: 'Có', legCount: '10 chân', hasScales: 'Không', hasWings: 'Không', wingCount: '0 cánh',
+                backbone: 'Không', bodyShape: 'Thân dài', hasShell: 'Có', hasFur: 'Không', hasAntennae: 'Có',
+                respiration: 'Mang', locomotion: 'Chuyên bơi lội', reproduction: 'Đẻ trứng', temperature: 'Biến nhiệt',
+                nutrition: 'Dị dưỡng (Động vật)', team: 'Hồ sơ mẫu chuẩn',
+                notes: 'Thân thuôn dài chia đốt rõ, phần bụng phát triển mạnh giúp bơi giật lùi; có 2 đôi râu dài, vỏ kitin cứng và hô hấp bằng mang.'
+            },
+            {
+                id: 'seed-crab', isSeed: true, schoolCode: 'ALL', className: 'ALL',
+                name: 'Con cua đồng', svgKey: 'crab', imageUrl: '',
+                phylum: 'Chân khớp - Giáp xác', habitat: 'Nước ngọt',
+                hasLegs: 'Có', legCount: '10 chân', hasScales: 'Không', hasWings: 'Không', wingCount: '0 cánh',
+                backbone: 'Không', bodyShape: 'Thân ngắn dẹp', hasShell: 'Có', hasFur: 'Không', hasAntennae: 'Có',
+                respiration: 'Mang', locomotion: 'Bò / Đi / Bay', reproduction: 'Đẻ trứng', temperature: 'Biến nhiệt',
+                nutrition: 'Dị dưỡng (Động vật)', team: 'Hồ sơ mẫu chuẩn',
+                notes: 'Thân ngắn dẹp được bọc trong mai kitin cứng, phần bụng tiêu giảm gập sát dưới mặt bụng (yếm cua), có 1 đôi càng to và 4 đôi chân bò ngang.'
+            },
+            {
+                id: 'seed-spider', isSeed: true, schoolCode: 'ALL', className: 'ALL',
+                name: 'Con nhện nhà', svgKey: 'spider', imageUrl: '',
+                phylum: 'Chân khớp - Hình nhện', habitat: 'Trên cạn',
+                hasLegs: 'Có', legCount: '8 chân', hasScales: 'Không', hasWings: 'Không', wingCount: '0 cánh',
+                backbone: 'Không', bodyShape: 'Thân ngắn dẹp', hasShell: 'Có', hasFur: 'Không', hasAntennae: 'Không',
+                respiration: 'Phổi / Ống khí / Da', locomotion: 'Bò / Đi / Bay', reproduction: 'Đẻ trứng', temperature: 'Biến nhiệt',
+                nutrition: 'Dị dưỡng (Động vật)', team: 'Hồ sơ mẫu chuẩn',
+                notes: 'Cơ thể gồm 2 phần (đầu-ngực và bụng tròn), có đúng 4 đôi chân bò (8 chân), không có cánh, không có râu, có tuyến tơ chăng lưới bắt mồi.'
+            },
+            {
+                id: 'seed-dragonfly', isSeed: true, schoolCode: 'ALL', className: 'ALL',
+                name: 'Con chuồn chuồn', svgKey: 'dragonfly', imageUrl: '',
+                phylum: 'Chân khớp - Côn trùng', habitat: 'Bay lượn trên không',
+                hasLegs: 'Có', legCount: '6 chân', hasScales: 'Không', hasWings: 'Có', wingCount: '4 cánh',
+                backbone: 'Không', bodyShape: 'Thân dài', hasShell: 'Có', hasFur: 'Không', hasAntennae: 'Có',
+                respiration: 'Phổi / Ống khí / Da', locomotion: 'Bò / Đi / Bay', reproduction: 'Đẻ trứng', temperature: 'Biến nhiệt',
+                nutrition: 'Dị dưỡng (Động vật)', team: 'Hồ sơ mẫu chuẩn',
+                notes: 'Cơ thể chia 3 phần (đầu, ngực, bụng thon dài), có 3 đôi chân (6 chân), 2 đôi cánh màng trong suốt (4 cánh) và đôi mắt kép lớn.'
+            },
+            {
+                id: 'seed-fly', isSeed: true, schoolCode: 'ALL', className: 'ALL',
+                name: 'Con nhặng xanh', svgKey: 'fly', imageUrl: '',
+                phylum: 'Chân khớp - Côn trùng', habitat: 'Bay lượn trên không',
+                hasLegs: 'Có', legCount: '6 chân', hasScales: 'Không', hasWings: 'Có', wingCount: '2 cánh',
+                backbone: 'Không', bodyShape: 'Thân ngắn dẹp', hasShell: 'Có', hasFur: 'Không', hasAntennae: 'Có',
+                respiration: 'Phổi / Ống khí / Da', locomotion: 'Bò / Đi / Bay', reproduction: 'Đẻ trứng', temperature: 'Biến nhiệt',
+                nutrition: 'Dị dưỡng (Động vật)', team: 'Hồ sơ mẫu chuẩn',
+                notes: 'Cơ thể nhỏ ánh xanh lục kim loại, có 6 chân và chỉ có 1 đôi cánh màng (2 cánh); đôi cánh sau tiêu giảm thành cánh giữ thăng bằng.'
+            },
+            {
+                id: 'seed-fish', isSeed: true, schoolCode: 'ALL', className: 'ALL',
+                name: 'Con cá rô đồng', svgKey: 'fish', imageUrl: '',
+                phylum: 'Dây sống - Lớp Cá', habitat: 'Nước ngọt',
+                hasLegs: 'Không', legCount: '0 chân', hasScales: 'Có', hasWings: 'Không', wingCount: '0 cánh',
+                backbone: 'Có', bodyShape: 'Thân dài', hasShell: 'Không', hasFur: 'Không', hasAntennae: 'Không',
+                respiration: 'Mang', locomotion: 'Chuyên bơi lội', reproduction: 'Đẻ trứng', temperature: 'Biến nhiệt',
+                nutrition: 'Dị dưỡng (Động vật)', team: 'Hồ sơ mẫu chuẩn',
+                notes: 'Động vật có xương sống, không chân, di chuyển bằng vây, da phủ lớp vảy xương xếp ngói cứng, hô hấp bằng mang và cơ quan hô hấp phụ.'
+            },
+            {
+                id: 'seed-eel', isSeed: true, schoolCode: 'ALL', className: 'ALL',
+                name: 'Con lươn', svgKey: 'eel', imageUrl: '',
+                phylum: 'Dây sống - Lớp Cá', habitat: 'Nước ngọt',
+                hasLegs: 'Không', legCount: '0 chân', hasScales: 'Không', hasWings: 'Không', wingCount: '0 cánh',
+                backbone: 'Có', bodyShape: 'Thân dài', hasShell: 'Không', hasFur: 'Không', hasAntennae: 'Không',
+                respiration: 'Mang', locomotion: 'Chuyên bơi lội', reproduction: 'Đẻ trứng', temperature: 'Biến nhiệt',
+                nutrition: 'Dị dưỡng (Động vật)', team: 'Hồ sơ mẫu chuẩn',
+                notes: 'Động vật có xương sống, cơ thể dài hình trụ giống rắn, không có chân, da trơn nhiều chất nhầy hoàn toàn không có vảy.'
+            },
+            {
+                id: 'seed-frog', isSeed: true, schoolCode: 'ALL', className: 'ALL',
+                name: 'Con ếch đồng', svgKey: 'frog', imageUrl: '',
+                phylum: 'Dây sống - Lớp Lưỡng cư', habitat: 'Vừa nước vừa cạn',
+                hasLegs: 'Có', legCount: '4 chân', hasScales: 'Không', hasWings: 'Không', wingCount: '0 cánh',
+                backbone: 'Có', bodyShape: 'Thân ngắn dẹp', hasShell: 'Không', hasFur: 'Không', hasAntennae: 'Không',
+                respiration: 'Phổi / Ống khí / Da', locomotion: 'Bò / Đi / Bay', reproduction: 'Đẻ trứng', temperature: 'Biến nhiệt',
+                nutrition: 'Dị dưỡng (Động vật)', team: 'Hồ sơ mẫu chuẩn',
+                notes: 'Động vật có xương sống, có 4 chân (chân sau có màng bơi), da trần ẩm ướt không có vảy, hô hấp bằng cả phổi và da.'
+            }
+        ];
+
+        let organismsDB = [...SEED_ORGANISMS];
+        let activeObsId = 'seed-shrimp';
+
+        // ====================================================================
+        // 4. DANH SÁCH TIÊU CHÍ ĐỐI LẬP THÔNG MINH CHO ĐẤU TRƯỜNG PHÂN LOẠI
+        // ====================================================================
+        const DICHOTOMOUS_CRITERIA = [
+            {
+                id: 'hasLegs',
+                question: 'Cơ thể có chân hay không có chân?',
+                labelA: 'Có chân',
+                labelB: 'Không có chân',
+                checkA: (o) => o.hasLegs === 'Có'
+            },
+            {
+                id: 'hasScales',
+                question: 'Bề mặt cơ thể có vảy hay da trơn không vảy?',
+                labelA: 'Có vảy',
+                labelB: 'Không có vảy (Da trơn)',
+                checkA: (o) => o.hasScales === 'Có'
+            },
+            {
+                id: 'hasWings',
+                question: 'Cơ thể có cánh hay không có cánh?',
+                labelA: 'Có cánh',
+                labelB: 'Không có cánh',
+                checkA: (o) => o.hasWings === 'Có'
+            },
+            {
+                id: 'wingCount4',
+                question: 'Số lượng cánh: 4 cánh (2 đôi) hay 2 cánh (1 đôi)?',
+                labelA: 'Có 4 cánh (2 đôi)',
+                labelB: 'Có 2 cánh (1 đôi)',
+                checkA: (o) => o.wingCount === '4 cánh'
+            },
+            {
+                id: 'bodyShape',
+                question: 'Hình dạng cơ thể: Thân thuôn dài hay Thân ngắn dẹp?',
+                labelA: 'Thân dài, bụng phát triển',
+                labelB: 'Thân ngắn dẹp, bụng gập',
+                checkA: (o) => o.bodyShape === 'Thân dài'
+            },
+            {
+                id: 'legCount10',
+                question: 'Số lượng chân: 10 chân (5 đôi) hay Ít hơn 10 chân?',
+                labelA: 'Có 10 chân (5 đôi)',
+                labelB: 'Ít hơn 10 chân',
+                checkA: (o) => o.legCount === '10 chân'
+            },
+            {
+                id: 'legCount8',
+                question: 'Số lượng chân: 8 chân (4 đôi) hay Khác 8 chân?',
+                labelA: 'Có 8 chân (4 đôi)',
+                labelB: 'Không phải 8 chân',
+                checkA: (o) => o.legCount === '8 chân'
+            },
+            {
+                id: 'legCount6',
+                question: 'Số lượng chân: 6 chân (3 đôi) hay Khác 6 chân?',
+                labelA: 'Có 6 chân (3 đôi)',
+                labelB: 'Không phải 6 chân',
+                checkA: (o) => o.legCount === '6 chân'
+            },
+            {
+                id: 'backbone',
+                question: 'Khung xương: Có xương sống hay Không có xương sống?',
+                labelA: 'Có xương sống',
+                labelB: 'Không có xương sống',
+                checkA: (o) => o.backbone === 'Có'
+            },
+            {
+                id: 'hasShell',
+                question: 'Lớp ngoài: Có vỏ cứng (kitin/vôi) hay Không có vỏ cứng?',
+                labelA: 'Có vỏ cứng',
+                labelB: 'Không có vỏ cứng',
+                checkA: (o) => o.hasShell === 'Có'
+            },
+            {
+                id: 'hasAntennae',
+                question: 'Phần đầu: Có râu xúc giác hay Không có râu?',
+                labelA: 'Có râu xúc giác',
+                labelB: 'Không có râu',
+                checkA: (o) => o.hasAntennae === 'Có'
+            },
+            {
+                id: 'habitatSalt',
+                question: 'Môi trường nước: Nước mặn/lợ hay Nước ngọt/Khác?',
+                labelA: 'Nước mặn / Nước lợ',
+                labelB: 'Nước ngọt / Môi trường khác',
+                checkA: (o) => (o.habitat || '').includes('mặn')
+            },
+            {
+                id: 'respiration',
+                question: 'Cơ quan hô hấp: Hô hấp bằng mang hay Phổi/Ống khí/Da?',
+                labelA: 'Hô hấp bằng mang',
+                labelB: 'Phổi / Ống khí / Da',
+                checkA: (o) => o.respiration === 'Mang'
+            },
+            {
+                id: 'locomotion',
+                question: 'Cách di chuyển: Chuyên bơi lội hay Bò/Đi/Bay?',
+                labelA: 'Chuyên bơi lội',
+                labelB: 'Bò / Đi / Bay',
+                checkA: (o) => o.locomotion === 'Chuyên bơi lội'
+            },
+            {
+                id: 'nutrition',
+                question: 'Kiểu dinh dưỡng: Động vật (Dị dưỡng) hay Thực vật (Tự dưỡng)?',
+                labelA: 'Dị dưỡng (Động vật)',
+                labelB: 'Tự dưỡng (Thực vật)',
+                checkA: (o) => (o.nutrition || '').includes('Động vật')
+            }
+        ];
+
+        // ====================================================================
+        // 5. ÂM THANH PHẢN HỒI NHẸ NHÀNG (WEB AUDIO API - KHÔNG CẦN FILE NGOÀI)
+        // ====================================================================
+        function playFeedbackSound(type) {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                if (type === 'success') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(523.25, ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(783.99, ctx.currentTime + 0.14);
+                    gain.gain.setValueAtTime(0.14, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.25);
+                } else {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(210, ctx.currentTime);
+                    osc.frequency.linearRampToValueAtTime(140, ctx.currentTime + 0.18);
+                    gain.gain.setValueAtTime(0.16, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.22);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.22);
+                }
+            } catch (e) {}
+        }
+
+        // ====================================================================
+        // 6. TIỆN ÍCH HIỂN THỊ: TOAST, HÌNH ẢNH FALLBACK, LỌC THEO TRƯỜNG/LỚP
+        // ====================================================================
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+            const bg = type === 'error'
+                ? 'bg-red-600 text-white border-red-400'
+                : type === 'warning'
+                    ? 'bg-amber-500 text-slate-950 border-amber-300'
+                    : 'bg-teal-700 text-white border-teal-400';
+            const icon = type === 'error'
+                ? 'fa-circle-exclamation'
+                : type === 'warning'
+                    ? 'fa-triangle-exclamation'
+                    : 'fa-circle-check';
+            toast.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-xl text-xs font-bold flex items-center gap-2.5 transition-all duration-300 ${bg}`;
+            toast.innerHTML = `<i class="fa-solid ${icon} text-sm shrink-0"></i><span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(8px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3400);
+        }
+
+        function getVisualHtml(org, sizeClass = 'w-full h-full') {
+            if (org.imageUrl && org.imageUrl.trim() !== '') {
+                const fallbackSvg = encodeURIComponent(SVG_ARTWORKS[org.svgKey] || SVG_ARTWORKS.defaultBio);
+                return `<img src="${org.imageUrl}" alt="${org.name}" class="${sizeClass} object-contain rounded-xl" onerror="this.onerror=null;this.src='data:image/svg+xml;charset=utf-8,${fallbackSvg}'">`;
+            }
+            return `<div class="${sizeClass} flex items-center justify-center">${SVG_ARTWORKS[org.svgKey] || SVG_ARTWORKS.defaultBio}</div>`;
+        }
+
+        function getScopedOrganisms() {
+            return organismsDB.filter(o => {
+                if (o.isSeed) return true;
+                if (o.schoolCode !== currentWorkspace.schoolCode) return false;
+                if (currentWorkspace.className === 'ALL') return true;
+                return o.className === currentWorkspace.className;
+            });
+        }
+
+        // ====================================================================
+        // 7. QUẢN LÝ KHÔNG GIAN TRƯỜNG & LỚP + LƯU CSV RIÊNG TỪNG LỚP
+        // ====================================================================
+        const CLASS_CSV_STORAGE_KEY = 'bio_station_class_csv_map_v2';
+
+        function getClassCsvMap() {
+            try {
+                return JSON.parse(localStorage.getItem(CLASS_CSV_STORAGE_KEY) || '{}');
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function getClassCsvKey(schoolCode = currentWorkspace.schoolCode, className = currentWorkspace.className) {
+            return `${schoolCode}__${className}`;
+        }
+
+        function getSavedCsvForClass(schoolCode = currentWorkspace.schoolCode, className = currentWorkspace.className) {
+            const map = getClassCsvMap();
+            return map[getClassCsvKey(schoolCode, className)] || '';
+        }
+
+        function saveCsvForClass(url, schoolCode = currentWorkspace.schoolCode, className = currentWorkspace.className) {
+            try {
+                const map = getClassCsvMap();
+                if (url) {
+                    map[getClassCsvKey(schoolCode, className)] = url;
+                } else {
+                    delete map[getClassCsvKey(schoolCode, className)];
+                }
+                localStorage.setItem(CLASS_CSV_STORAGE_KEY, JSON.stringify(map));
+            } catch (e) {}
+            updateWorkspaceBanner();
+        }
+
+        function updateWorkspaceBanner() {
+            const schoolName = SCHOOLS_CONFIG[currentWorkspace.schoolCode]?.name || 'THCS Nguyễn Hữu Thọ';
+            const clsLabel = currentWorkspace.className === 'ALL' ? 'Toàn trường' : `Lớp ${currentWorkspace.className}`;
+            const schoolEl = document.getElementById('active-school-label');
+            const classEl = document.getElementById('active-class-label');
+            const teacherEl = document.getElementById('active-teacher-label');
+            const csvBadgeEl = document.getElementById('active-csv-status-badge');
+
+            if (schoolEl) schoolEl.textContent = schoolName;
+            if (classEl) classEl.textContent = clsLabel;
+            if (teacherEl) {
+                teacherEl.innerHTML = currentWorkspace.teacherName
+                    ? `<i class="fa-solid fa-chalkboard-user"></i> GV: ${currentWorkspace.teacherName}`
+                    : `<i class="fa-solid fa-chalkboard-user"></i> Không gian riêng của lớp`;
+            }
+            if (csvBadgeEl) {
+                const savedCsv = getSavedCsvForClass();
+                if (savedCsv) {
+                    csvBadgeEl.className = 'inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-1 rounded-lg bg-amber-300/30 hover:bg-amber-300/40 text-yellow-100 border border-amber-200/60 transition-all';
+                    csvBadgeEl.innerHTML = `<i class="fa-solid fa-circle-check text-amber-300"></i> <span>CSV ${clsLabel}: Đã kết nối</span>`;
+                } else {
+                    csvBadgeEl.className = 'inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-amber-100 border border-white/25 transition-all';
+                    csvBadgeEl.innerHTML = `<i class="fa-solid fa-database"></i> <span>Chưa gắn CSV lớp</span>`;
+                }
+            }
+        }
+
+        // Mở Cổng Trang chủ (chọn cả Trường + Lớp) hoặc Đổi Lớp (chỉ đổi Lớp trong trường hiện tại)
+        function openPortalModal(mode = 'home') {
+            const modal = document.getElementById('portal-modal');
+            const titleEl = document.getElementById('portal-modal-title');
+            const subEl = document.getElementById('portal-modal-subtitle');
+            const schoolWrap = document.getElementById('portal-school-wrapper');
+            const teacherWrap = document.getElementById('portal-teacher-wrapper');
+
+            document.getElementById('portal-school-select').value = currentWorkspace.schoolCode;
+            document.getElementById('portal-class-select').value = currentWorkspace.className;
+            document.getElementById('portal-teacher-input').value = currentWorkspace.teacherName;
+
+            if (mode === 'classOnly') {
+                const schoolName = SCHOOLS_CONFIG[currentWorkspace.schoolCode]?.name || '';
+                titleEl.textContent = 'ĐỔI LỚP QUẢN LÝ';
+                subEl.textContent = `Đang làm việc tại ${schoolName}`;
+                schoolWrap.classList.add('hidden');
+                teacherWrap.classList.add('hidden');
+            } else {
+                titleEl.textContent = 'TRANG CHỦ • CHỌN TRƯỜNG & LỚP';
+                subEl.textContent = 'Chọn Trường THCS và Lớp để mở không gian dữ liệu riêng biệt';
+                schoolWrap.classList.remove('hidden');
+                teacherWrap.classList.remove('hidden');
+            }
+            modal.classList.remove('hidden');
+        }
+
+        function closePortalModal() {
+            document.getElementById('portal-modal').classList.add('hidden');
+        }
+
+        function handlePortalEnter(e) {
+            e.preventDefault();
+            currentWorkspace.schoolCode = document.getElementById('portal-school-select').value;
+            currentWorkspace.className = document.getElementById('portal-class-select').value;
+            currentWorkspace.teacherName = document.getElementById('portal-teacher-input').value.trim();
+            const savedCsv = getSavedCsvForClass();
+            try {
+                const safeClass = encodeURIComponent(currentWorkspace.className.replace('/', '-'));
+                const csvPart = savedCsv ? `&csv=${encodeURIComponent(savedCsv)}` : '';
+                window.location.hash = `truong=${currentWorkspace.schoolCode}&lop=${safeClass}${csvPart}`;
+            } catch (err) {}
+            updateWorkspaceBanner();
+            closePortalModal();
+            renderMiniDbLog();
+            renderProfiles();
+            initArena('sgk');
+            const schoolName = SCHOOLS_CONFIG[currentWorkspace.schoolCode]?.name || '';
+            const clsLabel = currentWorkspace.className === 'ALL' ? 'Toàn trường' : `Lớp ${currentWorkspace.className}`;
+            if (savedCsv) {
+                syncFromGoogleSheetCsv(true, savedCsv);
+                showToast(`Đã vào ${schoolName} • ${clsLabel} và tự động đồng bộ CSV lớp!`, 'success');
+            } else {
+                showToast(`Đã vào không gian: ${schoolName} • ${clsLabel}`, 'success');
+            }
+        }
+
+        // Tạo Link Lớp thông minh chống lỗi Error ở chế độ Preview
+        function isPreviewSandboxUrl(urlStr) {
+            if (!urlStr) return true;
+            return urlStr.startsWith('about:') || urlStr.startsWith('blob:') || urlStr.startsWith('data:') || urlStr.includes('googleusercontent.com') || urlStr.includes('scf.usercontent') || urlStr.includes('localhost');
+        }
+
+        function openShareLinkModal() {
+            const modal = document.getElementById('share-link-modal');
+            const baseInput = document.getElementById('share-base-url-input');
+            const notice = document.getElementById('preview-sandbox-notice');
+            const currentHref = window.location.href.split('#')[0].split('?')[0];
+            let savedHosted = '';
+            try { savedHosted = localStorage.getItem('bio_station_hosted_url') || ''; } catch (e) {}
+
+            if (isPreviewSandboxUrl(currentHref)) {
+                notice.classList.remove('hidden');
+                baseInput.value = savedHosted || 'https://ten-cua-thay.github.io/tram-cuu-ho-sinh-vat/';
+            } else {
+                notice.classList.add('hidden');
+                baseInput.value = currentHref;
+            }
+            updateGeneratedClassLink();
+            modal.classList.remove('hidden');
+        }
+
+        function closeShareLinkModal() {
+            document.getElementById('share-link-modal').classList.add('hidden');
+        }
+
+        function updateGeneratedClassLink() {
+            const rawBase = document.getElementById('share-base-url-input').value.trim();
+            const cleanBase = rawBase.split('#')[0].split('?')[0];
+            try {
+                if (cleanBase && !isPreviewSandboxUrl(cleanBase)) {
+                    localStorage.setItem('bio_station_hosted_url', cleanBase);
+                }
+            } catch (e) {}
+            const safeClass = encodeURIComponent(currentWorkspace.className.replace('/', '-'));
+            const savedCsv = getSavedCsvForClass();
+            const csvQuery = savedCsv ? `&csv=${encodeURIComponent(savedCsv)}` : '';
+            document.getElementById('share-final-url-output').value = `${cleanBase}#truong=${currentWorkspace.schoolCode}&lop=${safeClass}${csvQuery}`;
+        }
+
+        function copyGeneratedClassLink() {
+            const output = document.getElementById('share-final-url-output');
+            output.select();
+            document.execCommand('copy');
+            showToast(`Đã sao chép đường link riêng cho Lớp ${currentWorkspace.className}!`, 'success');
+        }
+
+        function parseWorkspaceFromUrl() {
+            try {
+                const hashStr = window.location.hash ? window.location.hash.replace(/^#/, '') : '';
+                const hashParams = new URLSearchParams(hashStr);
+                const queryParams = new URLSearchParams(window.location.search);
+                const truong = (hashParams.get('truong') || queryParams.get('truong') || '').toUpperCase();
+                const lop = (hashParams.get('lop') || queryParams.get('lop') || '').replace('-', '/');
+                const csvFromUrl = hashParams.get('csv') || queryParams.get('csv') || '';
+                if (truong && SCHOOLS_CONFIG[truong]) {
+                    currentWorkspace.schoolCode = truong;
+                    if (lop) currentWorkspace.className = lop;
+                    if (csvFromUrl) {
+                        saveCsvForClass(csvFromUrl, currentWorkspace.schoolCode, currentWorkspace.className);
+                    }
+                    return true;
+                }
+            } catch (e) {}
+            return false;
+        }
+
+        // ====================================================================
+        // 8. CHUYỂN TAB 3 PHÂN KHU (1 -> 2 -> 3)
+        // ====================================================================
+        function switchTab(tabId) {
+            ['zone1', 'zone2', 'zone3'].forEach(id => {
+                const sec = document.getElementById(id);
+                const btn = document.getElementById(`tab-btn-${id}`);
+                if (!sec || !btn) return;
+                if (id === tabId) {
+                    sec.classList.remove('hidden');
+                    btn.className = 'px-3 py-2.5 sm:px-4 rounded-2xl font-extrabold text-xs sm:text-sm flex flex-col sm:flex-row items-center justify-center gap-1.5 transition-all shadow-md bg-gradient-to-r from-teal-600 to-emerald-600 text-white';
+                } else {
+                    sec.classList.add('hidden');
+                    btn.className = 'px-3 py-2.5 sm:px-4 rounded-2xl font-extrabold text-xs sm:text-sm flex flex-col sm:flex-row items-center justify-center gap-1.5 transition-all bg-slate-100 hover:bg-teal-50 text-slate-700 border border-slate-200';
+                }
+            });
+            if (tabId === 'zone2') renderProfiles();
+            if (tabId === 'zone3') renderLiveTree();
+        }
+
+        // ====================================================================
+        // 9. PHÂN KHU 1: QUAN SÁT MẪU VẬT, NHẬP PHIẾU 15 TIÊU CHÍ & KHO DỮ LIỆU
+        // ====================================================================
+        function renderObservationStage() {
+            const scoped = getScopedOrganisms();
+            const pillsEl = document.getElementById('obs-selector-pills');
+            if (!pillsEl) return;
+
+            const currentOrg = scoped.find(o => o.id === activeObsId) || scoped[0];
+            if (!currentOrg) return;
+            activeObsId = currentOrg.id;
+
+            pillsEl.innerHTML = scoped.slice(0, 8).map(org => {
+                const active = org.id === activeObsId;
+                return `<button type="button" onclick="selectObservationSpecies('${org.id}')" class="px-2.5 py-1 rounded-xl text-[11px] font-extrabold transition-all ${active ? 'bg-teal-600 text-white shadow-sm' : 'bg-white hover:bg-teal-50 text-teal-900 border border-teal-200'}">
+                    ${org.name}
+                </button>`;
+            }).join('');
+
+            document.getElementById('obs-shape-badge').textContent = currentOrg.bodyShape || 'Thân dài';
+            document.getElementById('obs-artwork-stage').innerHTML = getVisualHtml(currentOrg, 'w-full h-full');
+            document.getElementById('obs-species-name').textContent = currentOrg.name;
+            document.getElementById('obs-species-phylum').textContent = currentOrg.phylum;
+            document.getElementById('obs-species-notes').textContent = currentOrg.notes || 'Hãy quan sát kỹ hình thái ngoài của sinh vật để xác định các cặp đặc điểm đối lập.';
+
+            const tagsEl = document.getElementById('obs-quick-tags');
+            tagsEl.innerHTML = `
+                <span class="px-2 py-0.5 rounded-lg bg-teal-50 border border-teal-200 text-teal-800 text-[10px] font-bold">${currentOrg.backbone === 'Có' ? 'Có xương sống' : 'Không xương sống'}</span>
+                <span class="px-2 py-0.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-800 text-[10px] font-bold">${currentOrg.hasLegs === 'Có' ? currentOrg.legCount : 'Không chân'}</span>
+                <span class="px-2 py-0.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold">${currentOrg.hasWings === 'Có' ? currentOrg.wingCount : 'Không cánh'}</span>
+                <span class="px-2 py-0.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-bold">${currentOrg.habitat}</span>
+            `;
+        }
+
+        function selectObservationSpecies(id) {
+            activeObsId = id;
+            renderObservationStage();
+        }
+
+        function checkDuplicateSpeciesName() {
+            const val = document.getElementById('inp-name').value.trim().toLowerCase();
+            const warnEl = document.getElementById('duplicate-warning');
+            if (!val) {
+                warnEl.classList.add('hidden');
+                return;
+            }
+            const dup = getScopedOrganisms().find(o => o.name.toLowerCase() === val);
+            if (dup) {
+                warnEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation mr-1"></i> Loài <strong>${dup.name}</strong> đã có trong kho của lớp (${dup.team}). Em có thể chọn loài khác hoặc cập nhật thêm thông tin.`;
+                warnEl.classList.remove('hidden');
+            } else {
+                warnEl.classList.add('hidden');
+            }
+        }
+
+        function resetCollectForm() {
+            document.getElementById('organism-form').reset();
+            document.getElementById('duplicate-warning').classList.add('hidden');
+        }
+
+        function handleAddOrganism(e) {
+            e.preventDefault();
+            const name = document.getElementById('inp-name').value.trim();
+            if (!name) return;
+
+            const newOrg = {
+                id: 'usr-' + Date.now(),
+                isSeed: false,
+                schoolCode: currentWorkspace.schoolCode,
+                className: currentWorkspace.className,
+                name,
+                team: document.getElementById('inp-team').value.trim() || `Lớp ${currentWorkspace.className}`,
+                phylum: document.getElementById('inp-phylum').value,
+                habitat: document.getElementById('inp-habitat').value,
+                imageUrl: document.getElementById('inp-image').value.trim(),
+                svgKey: 'defaultBio',
+                notes: document.getElementById('inp-notes').value.trim() || 'Dữ liệu hình thái được học sinh quan sát và nhập trực tiếp.',
+                backbone: document.getElementById('inp-backbone').value,
+                hasLegs: document.getElementById('inp-hasLegs').value,
+                legCount: document.getElementById('inp-legCount').value,
+                hasWings: document.getElementById('inp-hasWings').value,
+                wingCount: document.getElementById('inp-wingCount').value,
+                hasScales: document.getElementById('inp-hasScales').value,
+                bodyShape: document.getElementById('inp-bodyShape').value,
+                hasShell: document.getElementById('inp-hasShell').value,
+                hasAntennae: document.getElementById('inp-hasAntennae').value,
+                hasFur: document.getElementById('inp-hasFur').value,
+                respiration: document.getElementById('inp-respiration').value,
+                locomotion: document.getElementById('inp-locomotion').value,
+                reproduction: document.getElementById('inp-reproduction').value,
+                temperature: document.getElementById('inp-temperature').value,
+                nutrition: document.getElementById('inp-nutrition').value
+            };
+
+            organismsDB.unshift(newOrg);
+            activeObsId = newOrg.id;
+            playFeedbackSound('success');
+            resetCollectForm();
+            renderObservationStage();
+            renderMiniDbLog();
+            renderProfiles();
+            showToast(`Đã cứu hộ thành công hồ sơ "${newOrg.name}" vào kho Lớp ${currentWorkspace.className}!`, 'success');
+        }
+
+        function renderMiniDbLog() {
+            const scoped = getScopedOrganisms();
+            const countEl = document.getElementById('mini-db-count');
+            const listEl = document.getElementById('mini-db-list');
+            if (countEl) countEl.textContent = `${scoped.length} loài`;
+            if (!listEl) return;
+
+            listEl.innerHTML = scoped.map(org => `
+                <div onclick="openPosterModal('${org.id}')" class="cursor-pointer p-2.5 rounded-2xl bg-slate-50 hover:bg-teal-50 border border-slate-200 hover:border-teal-300 flex items-center gap-3 transition-all">
+                    <div class="w-11 h-11 rounded-xl bg-white border border-slate-200 p-1 shrink-0">${getVisualHtml(org)}</div>
+                    <div class="min-w-0 flex-1">
+                        <div class="text-xs font-black text-slate-900 truncate">${org.name}</div>
+                        <div class="text-[10px] font-semibold text-teal-700 truncate">${org.phylum} • ${org.bodyShape}</div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-[10px] font-bold text-slate-600 shrink-0">Xem hồ sơ</span>
+                </div>
+            `).join('');
+            renderObservationStage();
+        }
+
+        // ====================================================================
+        // 10. PHÂN KHU 2: PHÒNG HỒ SƠ SINH HỌC & POSTER INFOGRAPHIC 3 CỘT
+        // ====================================================================
+        function renderProfiles() {
+            const grid = document.getElementById('profiles-grid');
+            if (!grid) return;
+            const search = (document.getElementById('profile-search')?.value || '').trim().toLowerCase();
+            const filter = document.getElementById('profile-filter')?.value || 'all';
+
+            const list = getScopedOrganisms().filter(o => {
+                if (search && !o.name.toLowerCase().includes(search) && !o.phylum.toLowerCase().includes(search)) return false;
+                if (filter === 'hasLegs' && o.hasLegs !== 'Có') return false;
+                if (filter === 'noLegs' && o.hasLegs !== 'Không') return false;
+                if (filter === 'backbone' && o.backbone !== 'Có') return false;
+                if (filter === 'noBackbone' && o.backbone !== 'Không') return false;
+                return true;
+            });
+
+            if (list.length === 0) {
+                grid.innerHTML = `<div class="col-span-full bio-panel rounded-3xl p-8 text-center text-sm font-bold text-slate-500">Không tìm thấy hồ sơ sinh vật nào khớp bộ lọc.</div>`;
+                return;
+            }
+
+            grid.innerHTML = list.map(org => `
+                <article onclick="openPosterModal('${org.id}')" class="bio-panel rounded-3xl p-4 cursor-pointer hover:-translate-y-1 hover:border-teal-400 transition-all flex flex-col justify-between group">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                            <span class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 text-[10px] font-black">${org.isSeed ? 'Mẫu chuẩn' : org.team}</span>
+                            <span class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-800 text-[10px] font-bold">${org.bodyShape}</span>
+                        </div>
+                        <div class="h-36 rounded-2xl bg-gradient-to-b from-teal-50/60 to-white border border-teal-100 p-3 flex items-center justify-center group-hover:scale-[1.03] transition-transform">
+                            ${getVisualHtml(org)}
+                        </div>
+                        <h3 class="text-base font-black text-slate-900 mt-3">${org.name}</h3>
+                        <p class="text-[11px] font-bold text-teal-700">${org.phylum}</p>
+                        <div class="flex flex-wrap gap-1 mt-2.5">
+                            <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-bold">${org.hasLegs === 'Có' ? org.legCount : 'Không chân'}</span>
+                            <span class="px-2 py-0.5 rounded-md bg-sky-50 text-sky-800 text-[10px] font-bold">${org.hasWings === 'Có' ? org.wingCount : 'Không cánh'}</span>
+                            <span class="px-2 py-0.5 rounded-md bg-orange-50 text-orange-800 text-[10px] font-bold">${org.hasScales === 'Có' ? 'Có vảy' : 'Không vảy'}</span>
+                        </div>
+                    </div>
+                    <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs font-extrabold text-teal-700">
+                        <span>Mở Poster 3 cột</span>
+                        <i class="fa-solid fa-arrow-up-right-from-square group-hover:translate-x-0.5 transition-transform"></i>
+                    </div>
+                </article>
+            `).join('');
+        }
+
+        function openPosterModal(orgId) {
+            const org = organismsDB.find(o => o.id === orgId);
+            if (!org) return;
+            document.getElementById('poster-header-team').textContent = org.isSeed ? 'Dữ liệu mẫu chuẩn' : `Đóng góp bởi: ${org.team}`;
+            document.getElementById('poster-content-body').innerHTML = `
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
+                    <!-- Cột 1: Cấu tạo & Hình thái đối lập -->
+                    <div class="p-4 rounded-2xl bg-white border-2 border-teal-200 space-y-2.5 shadow-sm">
+                        <h4 class="text-xs font-black uppercase tracking-wider text-teal-800 border-b border-teal-100 pb-2">
+                            <i class="fa-solid fa-dna mr-1"></i> Đặc điểm Hình thái Lưỡng phân
+                        </h4>
+                        <ul class="text-xs space-y-1.5 font-semibold text-slate-700">
+                            <li class="flex justify-between"><span>Xương sống:</span><strong class="text-teal-900">${org.backbone}</strong></li>
+                            <li class="flex justify-between"><span>Chân di chuyển:</span><strong class="text-teal-900">${org.hasLegs} (${org.legCount})</strong></li>
+                            <li class="flex justify-between"><span>Cánh bay:</span><strong class="text-teal-900">${org.hasWings} (${org.wingCount})</strong></li>
+                            <li class="flex justify-between"><span>Lớp vảy:</span><strong class="text-teal-900">${org.hasScales}</strong></li>
+                            <li class="flex justify-between"><span>Vỏ cứng (Kitin/Vôi):</span><strong class="text-teal-900">${org.hasShell}</strong></li>
+                            <li class="flex justify-between"><span>Râu xúc giác:</span><strong class="text-teal-900">${org.hasAntennae}</strong></li>
+                            <li class="flex justify-between"><span>Lông bao phủ:</span><strong class="text-teal-900">${org.hasFur}</strong></li>
+                            <li class="flex justify-between"><span>Hình dạng thân:</span><strong class="text-amber-700">${org.bodyShape}</strong></li>
+                        </ul>
+                    </div>
+
+                    <!-- Cột 2: Trung tâm Hình ảnh & Định danh -->
+                    <div class="p-4 rounded-2xl bg-gradient-to-b from-teal-50 to-amber-50 border-2 border-amber-300 flex flex-col items-center justify-center text-center shadow-sm">
+                        <span class="px-3 py-1 rounded-full bg-teal-600 text-white text-[10px] font-black uppercase tracking-wider mb-2">${org.phylum}</span>
+                        <div class="w-48 h-44 flex items-center justify-center my-1">${getVisualHtml(org)}</div>
+                        <h3 class="text-2xl font-black text-slate-900 mt-1">${org.name}</h3>
+                        <p class="text-xs font-bold text-amber-800 mt-1"><i class="fa-solid fa-earth-asia mr-1"></i> ${org.habitat}</p>
+                    </div>
+
+                    <!-- Cột 3: Sinh lý & Ghi chú nhận dạng -->
+                    <div class="p-4 rounded-2xl bg-white border-2 border-sky-200 space-y-2.5 shadow-sm flex flex-col justify-between">
+                        <div class="space-y-2.5">
+                            <h4 class="text-xs font-black uppercase tracking-wider text-sky-800 border-b border-sky-100 pb-2">
+                                <i class="fa-solid fa-heart-pulse mr-1"></i> Sinh lý &amp; Tập tính sống
+                            </h4>
+                            <ul class="text-xs space-y-1.5 font-semibold text-slate-700">
+                                <li class="flex justify-between"><span>Hô hấp:</span><strong class="text-sky-900">${org.respiration}</strong></li>
+                                <li class="flex justify-between"><span>Di chuyển:</span><strong class="text-sky-900">${org.locomotion}</strong></li>
+                                <li class="flex justify-between"><span>Sinh sản:</span><strong class="text-sky-900">${org.reproduction}</strong></li>
+                                <li class="flex justify-between"><span>Thân nhiệt:</span><strong class="text-sky-900">${org.temperature}</strong></li>
+                                <li class="flex justify-between"><span>Dinh dưỡng:</span><strong class="text-sky-900">${org.nutrition}</strong></li>
+                            </ul>
+                        </div>
+                        <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 mt-3">
+                            <div class="text-[10px] font-black uppercase text-amber-800 mb-1">Ghi chú nhận dạng nổi bật</div>
+                            <p class="text-xs text-slate-700 leading-relaxed font-medium">${org.notes}</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.getElementById('poster-modal').classList.remove('hidden');
+        }
+
+        function closePosterModal() {
+            document.getElementById('poster-modal').classList.add('hidden');
+        }
+
+        // ====================================================================
+        // 11. PHÂN KHU 3: ĐẤU TRƯỜNG KÉO - THẢ & SƠ ĐỒ TƯ DUY MINDMAP
+        // ====================================================================
+        let arenaTree = null;
+        let activeNodeId = 'root';
+        let activeCriterionId = 'hasLegs';
+        let currentPendingIds = [];
+        let currentGroupAIds = [];
+        let currentGroupBIds = [];
+        let draggedOrgId = null;
+
+        let mindmapZoom = 1;
+        let isMindmapFullscreen = false;
+        let lastMindmapSize = { width: 860, height: 380 };
+
+        function initArena(mode = 'sgk') {
+            let selected = [];
+            if (mode === 'sgk') {
+                const sgkIds = ['seed-spider', 'seed-dragonfly', 'seed-crab', 'seed-eel', 'seed-fish', 'seed-fly'];
+                selected = sgkIds.map(id => organismsDB.find(o => o.id === id)).filter(Boolean);
+            } else {
+                const pool = [...getScopedOrganisms()];
+                for (let i = pool.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [pool[i], pool[j]] = [pool[j], pool[i]];
+                }
+                selected = pool.slice(0, Math.min(6, pool.length));
+            }
+
+            arenaTree = {
+                id: 'root',
+                label: 'KHÓA LƯỠNG PHÂN',
+                organismIds: selected.map(o => o.id),
+                criterionId: null,
+                left: null,
+                right: null
+            };
+            selectArenaNode('root');
+            renderLiveTree();
+        }
+
+        function findTreeNode(node, targetId) {
+            if (!node) return null;
+            if (node.id === targetId) return node;
+            return findTreeNode(node.left, targetId) || findTreeNode(node.right, targetId);
+        }
+
+        function findFirstUnsplitNode(node) {
+            if (!node) return null;
+            if (!node.left && !node.right && node.organismIds.length > 1) return node;
+            return findFirstUnsplitNode(node.left) || findFirstUnsplitNode(node.right);
+        }
+
+        // Lọc các câu hỏi phân loại hợp lý (tự động loại bỏ câu hỏi vô nghĩa, VD: hỏi về cánh khi cả Tôm và Cua đều không cánh)
+        function getValidCriteriaForOrgs(orgs) {
+            const valid = [];
+            DICHOTOMOUS_CRITERIA.forEach(c => {
+                let countA = 0;
+                let countB = 0;
+                orgs.forEach(o => {
+                    if (c.checkA(o)) countA++;
+                    else countB++;
+                });
+                if (countA > 0 && countB > 0) {
+                    const balanceScore = Math.abs(countA - countB);
+                    valid.push({ ...c, countA, countB, balanceScore });
+                }
+            });
+            // Ưu tiên câu hỏi chia cân đối nhất; riêng cặp Tôm & Cua ưu tiên Hình dạng thân & bụng
+            valid.sort((a, b) => {
+                if (orgs.length === 2 && a.id === 'bodyShape') return -1;
+                if (orgs.length === 2 && b.id === 'bodyShape') return 1;
+                return a.balanceScore - b.balanceScore;
+            });
+            return valid;
+        }
+
+        function selectArenaNode(nodeId) {
+            const node = findTreeNode(arenaTree, nodeId);
+            if (!node) return;
+            if (node.organismIds.length <= 1) {
+                openPosterModal(node.organismIds[0]);
+                return;
+            }
+            if (node.left || node.right) {
+                // Nếu nhánh đã chia rồi, vẫn cho phép người dùng bấm xem hoặc chọn nhánh con chưa chia
+                const next = findFirstUnsplitNode(node);
+                if (next) {
+                    selectArenaNode(next.id);
+                    return;
+                }
+            }
+
+            activeNodeId = node.id;
+            const orgs = node.organismIds.map(id => organismsDB.find(o => o.id === id)).filter(Boolean);
+            document.getElementById('arena-active-node-label').textContent = node.id === 'root'
+                ? `Gốc (${orgs.length} sinh vật)`
+                : `${node.label} (${orgs.length} sinh vật)`;
+
+            const validCriteria = getValidCriteriaForOrgs(orgs);
+            const sel = document.getElementById('arena-criterion-select');
+            if (validCriteria.length === 0) {
+                sel.innerHTML = `<option value="">Các sinh vật này có cùng 15 đặc điểm!</option>`;
+                activeCriterionId = null;
+            } else {
+                sel.innerHTML = validCriteria.map(c => `<option value="${c.id}">${c.question}</option>`).join('');
+                // Mặc định ở gốc bộ chuẩn chọn "Có chân / Không có chân" nếu hợp lệ
+                const preferLegs = node.id === 'root' && validCriteria.some(c => c.id === 'hasLegs');
+                activeCriterionId = preferLegs ? 'hasLegs' : validCriteria[0].id;
+                sel.value = activeCriterionId;
+            }
+
+            currentPendingIds = [...node.organismIds];
+            currentGroupAIds = [];
+            currentGroupBIds = [];
+            applySelectedCriterion(false);
+            renderLiveTree();
+        }
+
+        function suggestSmartCriterion() {
+            const node = findTreeNode(arenaTree, activeNodeId);
+            if (!node) return;
+            const orgs = node.organismIds.map(id => organismsDB.find(o => o.id === id)).filter(Boolean);
+            const valid = getValidCriteriaForOrgs(orgs);
+            if (valid.length === 0) return;
+            activeCriterionId = valid[0].id;
+            document.getElementById('arena-criterion-select').value = activeCriterionId;
+            applySelectedCriterion(true);
+            showToast(`Gợi ý tối ưu: "${valid[0].question}"`, 'success');
+        }
+
+        function applySelectedCriterion(resetPlaced = true) {
+            const sel = document.getElementById('arena-criterion-select');
+            activeCriterionId = sel ? sel.value : null;
+            const criterion = DICHOTOMOUS_CRITERIA.find(c => c.id === activeCriterionId);
+            if (resetPlaced) {
+                const node = findTreeNode(arenaTree, activeNodeId);
+                currentPendingIds = node ? [...node.organismIds] : [];
+                currentGroupAIds = [];
+                currentGroupBIds = [];
+            }
+            if (criterion) {
+                document.getElementById('branch-a-title').textContent = criterion.labelA;
+                document.getElementById('branch-b-title').textContent = criterion.labelB;
+            }
+            renderArenaCards();
+        }
+
+        function renderArenaCards() {
+            const poolEl = document.getElementById('arena-cards-pool');
+            const zoneAEl = document.getElementById('drop-zone-a-items');
+            const zoneBEl = document.getElementById('drop-zone-b-items');
+            const remBadge = document.getElementById('arena-remaining-count');
+
+            if (remBadge) remBadge.textContent = `${currentPendingIds.length} loài`;
+            document.getElementById('branch-a-count').textContent = currentGroupAIds.length;
+            document.getElementById('branch-b-count').textContent = currentGroupBIds.length;
+
+            if (currentPendingIds.length === 0) {
+                poolEl.innerHTML = `<div class="col-span-full py-4 text-center text-xs font-extrabold text-teal-700"><i class="fa-solid fa-circle-check mr-1"></i> Tuyệt vời! Đã phân tách xong nhánh này.</div>`;
+            } else {
+                poolEl.innerHTML = currentPendingIds.map(id => {
+                    const org = organismsDB.find(o => o.id === id);
+                    if (!org) return '';
+                    return `
+                        <div id="card-${org.id}" draggable="true" ondragstart="handleDragStart(event, '${org.id}')" class="cursor-grab active:cursor-grabbing p-2.5 rounded-2xl bg-white border-2 border-teal-200 hover:border-teal-500 shadow-sm flex flex-col items-center text-center transition-all">
+                            <div class="w-16 h-14 sm:w-20 sm:h-16 pointer-events-none">${getVisualHtml(org)}</div>
+                            <div class="text-xs font-black text-slate-900 mt-1 line-clamp-1">${org.name}</div>
+                            <!-- Nút chạm nhanh tối ưu cho điện thoại & máy tính bảng -->
+                            <div class="grid grid-cols-2 gap-1 w-full mt-2">
+                                <button type="button" onclick="attemptAssign('${org.id}', 'a')" class="py-1 px-1.5 rounded-lg bg-orange-100 hover:bg-orange-500 text-orange-900 hover:text-white text-[10px] font-black transition-colors">⬅ A</button>
+                                <button type="button" onclick="attemptAssign('${org.id}', 'b')" class="py-1 px-1.5 rounded-lg bg-sky-100 hover:bg-sky-500 text-sky-900 hover:text-white text-[10px] font-black transition-colors">B ➡</button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const renderPlaced = (ids, colorCls) => ids.map(id => {
+                const org = organismsDB.find(o => o.id === id);
+                if (!org) return '';
+                return `
+                    <div class="p-2 rounded-xl bg-white border-2 ${colorCls} shadow-sm flex flex-col items-center text-center">
+                        <div class="w-14 h-12">${getVisualHtml(org)}</div>
+                        <div class="text-[11px] font-extrabold text-slate-800 mt-1 line-clamp-1">${org.name}</div>
+                    </div>
+                `;
+            }).join('');
+
+            zoneAEl.innerHTML = renderPlaced(currentGroupAIds, 'border-orange-300');
+            zoneBEl.innerHTML = renderPlaced(currentGroupBIds, 'border-sky-300');
+        }
+
+        function handleDragStart(e, orgId) {
+            draggedOrgId = orgId;
+            e.dataTransfer.setData('text/plain', orgId);
+        }
+
+        function allowDrop(e, zone) {
+            e.preventDefault();
+            document.getElementById(`drop-zone-${zone}`).classList.add('drop-zone-active');
+        }
+
+        function leaveDrop(zone) {
+            document.getElementById(`drop-zone-${zone}`).classList.remove('drop-zone-active');
+        }
+
+        function handleDrop(e, zone) {
+            e.preventDefault();
+            leaveDrop(zone);
+            const orgId = e.dataTransfer.getData('text/plain') || draggedOrgId;
+            if (orgId) attemptAssign(orgId, zone);
+        }
+
+        function attemptAssign(orgId, targetZone) {
+            const org = organismsDB.find(o => o.id === orgId);
+            const criterion = DICHOTOMOUS_CRITERIA.find(c => c.id === activeCriterionId);
+            if (!org || !criterion) return;
+
+            const belongsToA = criterion.checkA(org);
+            const isCorrect = (targetZone === 'a' && belongsToA) || (targetZone === 'b' && !belongsToA);
+
+            if (!isCorrect) {
+                playFeedbackSound('error');
+                const cardEl = document.getElementById(`card-${orgId}`);
+                if (cardEl) {
+                    cardEl.classList.add('shake-error');
+                    setTimeout(() => cardEl.classList.remove('shake-error'), 450);
+                }
+                const expectedLabel = belongsToA ? criterion.labelA : criterion.labelB;
+                showToast(`Chưa chính xác! Hãy quan sát lại: "${org.name}" thuộc nhóm "${expectedLabel}".`, 'error');
+                return;
+            }
+
+            // Đúng -> Chuyển thẻ vào hộp
+            playFeedbackSound('success');
+            currentPendingIds = currentPendingIds.filter(id => id !== orgId);
+            if (targetZone === 'a') currentGroupAIds.push(orgId);
+            else currentGroupBIds.push(orgId);
+            renderArenaCards();
+
+            // Nếu đã kéo thả xong tất cả sinh vật trong nhánh hiện tại -> Cập nhật cây Mindmap
+            if (currentPendingIds.length === 0) {
+                const node = findTreeNode(arenaTree, activeNodeId);
+                if (node) {
+                    node.criterionId = criterion.id;
+                    node.left = {
+                        id: `${node.id}-a`,
+                        label: criterion.labelA,
+                        organismIds: [...currentGroupAIds],
+                        criterionId: null,
+                        left: null,
+                        right: null
+                    };
+                    node.right = {
+                        id: `${node.id}-b`,
+                        label: criterion.labelB,
+                        organismIds: [...currentGroupBIds],
+                        criterionId: null,
+                        left: null,
+                        right: null
+                    };
+                }
+                renderLiveTree();
+                const nextUnsplit = findFirstUnsplitNode(arenaTree);
+                if (nextUnsplit) {
+                    setTimeout(() => {
+                        selectArenaNode(nextUnsplit.id);
+                        showToast(`Đã chốt nhánh! Tự động chuyển sang chia tiếp nhánh "${nextUnsplit.label}".`, 'success');
+                    }, 350);
+                } else {
+                    showToast('Xuất sắc! Em đã hoàn thiện 100% Sơ đồ Tư duy Khóa Lưỡng Phân!', 'success');
+                }
+            }
+        }
+
+        // ====================================================================
+        // 12. VẼ SƠ ĐỒ TƯ DUY MINDMAP KHÔNG CHE KHUẤT + TOÀN MÀN HÌNH TỰ CO GIÃN
+        // ====================================================================
+        function countIsolatedLeaves(node) {
+            if (!node) return 0;
+            if (!node.left && !node.right) return node.organismIds.length === 1 ? 1 : 0;
+            return countIsolatedLeaves(node.left) + countIsolatedLeaves(node.right);
+        }
+
+        // Đo chiều cao thực tế từng nút để KHÔNG BAO GIỜ bị chồng chéo che chữ
+        function estimateNodeHeight(node) {
+            if (node.id === 'root') return 88;
+            if (!node.left && !node.right) {
+                if (node.organismIds.length === 1) return 118; // Có hình vẽ sinh vật ở đầu nhánh
+                // Nhánh chưa chia có danh sách nhãn sinh vật xếp nhiều dòng
+                const rows = Math.ceil(node.organismIds.length / 2);
+                return Math.max(82, 46 + rows * 28);
+            }
+            return 54; // Nhánh trung gian chỉ hiện tên đặc điểm đối lập
+        }
+
+        function adjustMindmapZoom(delta) {
+            mindmapZoom = Math.min(1.5, Math.max(0.35, +(mindmapZoom + delta).toFixed(2)));
+            applyMindmapZoom();
+        }
+
+        function resetMindmapZoom() {
+            mindmapZoom = 1;
+            applyMindmapZoom();
+        }
+
+        function fitMindmapToScreen() {
+            const scrollBox = document.getElementById('live-tree-scroll');
+            if (!scrollBox) return;
+            const availW = Math.max(280, scrollBox.clientWidth - 28);
+            const availH = Math.max(240, scrollBox.clientHeight - 28);
+            const scaleX = availW / lastMindmapSize.width;
+            const scaleY = availH / lastMindmapSize.height;
+            mindmapZoom = Math.min(1.2, Math.max(0.32, +Math.min(scaleX, scaleY).toFixed(2)));
+            applyMindmapZoom();
+            scrollBox.scrollTo({ top: 0, left: 0 });
+        }
+
+        function applyMindmapZoom() {
+            const container = document.getElementById('live-tree-container');
+            const label = document.getElementById('mindmap-zoom-label');
+            if (container) container.style.transform = `scale(${mindmapZoom})`;
+            if (label) label.textContent = `${Math.round(mindmapZoom * 100)}%`;
+        }
+
+        function toggleMindmapFullscreen() {
+            const panel = document.getElementById('mindmap-panel');
+            const scrollBox = document.getElementById('live-tree-scroll');
+            const btn = document.getElementById('mindmap-fs-btn');
+            if (!panel || !scrollBox) return;
+
+            isMindmapFullscreen = !isMindmapFullscreen;
+            if (isMindmapFullscreen) {
+                panel.classList.remove('bio-panel', 'rounded-3xl');
+                panel.classList.add('fixed', 'inset-0', 'w-screen', 'h-screen', 'z-[60]', 'bg-white', 'flex', 'flex-col', 'rounded-none', 'p-4');
+                scrollBox.classList.remove('max-h-[560px]', 'min-h-[380px]');
+                scrollBox.classList.add('flex-1', 'h-full');
+                document.body.style.overflow = 'hidden';
+                if (btn) btn.innerHTML = `<i class="fa-solid fa-compress"></i><span>Thoát toàn màn hình</span>`;
+                requestAnimationFrame(() => {
+                    renderLiveTree();
+                    fitMindmapToScreen();
+                });
+            } else {
+                panel.classList.add('bio-panel', 'rounded-3xl');
+                panel.classList.remove('fixed', 'inset-0', 'w-screen', 'h-screen', 'z-[60]', 'bg-white', 'flex', 'flex-col', 'rounded-none');
+                scrollBox.classList.add('max-h-[560px]', 'min-h-[380px]');
+                scrollBox.classList.remove('flex-1', 'h-full');
+                document.body.style.overflow = '';
+                if (btn) btn.innerHTML = `<i class="fa-solid fa-expand"></i><span class="hidden sm:inline">Phóng to</span>`;
+                requestAnimationFrame(() => {
+                    resetMindmapZoom();
+                });
+            }
+        }
+
+        function renderLiveTree() {
+            const container = document.getElementById('live-tree-container');
+            if (!container || !arenaTree) return;
+
+            const PAD_X = 36;
+            const PAD_Y = 32;
+            const NODE_W = 215;
+            const COL_STEP = 285;
+            const GAP_Y = 26;
+
+            let maxDepth = 0;
+            let cursorY = PAD_Y;
+            const layoutMap = new Map();
+
+            // Giai đoạn 1: Tính tọa độ Y chính xác theo chiều cao thật của từng lá (không chồng chéo)
+            function computeLayout(node, depth, branchType) {
+                maxDepth = Math.max(maxDepth, depth);
+                const h = estimateNodeHeight(node);
+                const x = PAD_X + depth * COL_STEP;
+
+                if (!node.left && !node.right) {
+                    const y = cursorY;
+                    cursorY += h + GAP_Y;
+                    layoutMap.set(node.id, { node, x, y, w: NODE_W, h, centerY: y + h / 2, branchType });
+                    return y + h / 2;
+                }
+
+                const c1 = computeLayout(node.left, depth + 1, 'a');
+                const c2 = computeLayout(node.right, depth + 1, 'b');
+                const midY = (c1 + c2) / 2;
+                const y = midY - h / 2;
+                layoutMap.set(node.id, { node, x, y, w: NODE_W, h, centerY: midY, branchType });
+                return midY;
+            }
+
+            computeLayout(arenaTree, 0, 'root');
+
+            const canvasWidth = Math.max(840, PAD_X * 2 + (maxDepth + 1) * COL_STEP + 60);
+            const canvasHeight = Math.max(360, cursorY + PAD_Y);
+            lastMindmapSize = { width: canvasWidth, height: canvasHeight };
+
+            // Cập nhật phần trăm hoàn thành
+            const totalSpecies = arenaTree.organismIds.length;
+            const isolatedSpecies = countIsolatedLeaves(arenaTree);
+            const pct = totalSpecies > 0 ? Math.round((isolatedSpecies / totalSpecies) * 100) : 0;
+            const compBadge = document.getElementById('tree-completion-badge');
+            if (compBadge) compBadge.textContent = `${pct}% (${isolatedSpecies}/${totalSpecies})`;
+
+            // Giai đoạn 2: Vẽ đường cong Bezier mượt nối tâm các thẻ
+            let svgPaths = '';
+            layoutMap.forEach(({ node, x, w, centerY }) => {
+                const drawCurve = (child, color) => {
+                    if (!child) return;
+                    const childBox = layoutMap.get(child.id);
+                    if (!childBox) return;
+                    const x1 = x + w;
+                    const y1 = centerY;
+                    const x2 = childBox.x;
+                    const y2 = childBox.centerY;
+                    const cx = (x1 + x2) / 2;
+                    svgPaths += `<path d="M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}" fill="none" stroke="${color}" stroke-width="3.5" stroke-linecap="round"/>`;
+                };
+                drawCurve(node.left, '#f97316'); // Nhánh A cam rực rỡ
+                drawCurve(node.right, '#0ea5e9'); // Nhánh B xanh dương tươi
+            });
+
+            // Giai đoạn 3: Dựng các thẻ nút Mindmap
+            let nodesHtml = '';
+            layoutMap.forEach(({ node, x, y, w, h, branchType }) => {
+                const isRoot = node.id === 'root';
+                const isActive = node.id === activeNodeId && !node.left && !node.right && node.organismIds.length > 1;
+                const isIsolated = !node.left && !node.right && node.organismIds.length === 1;
+                const isUnsplit = !node.left && !node.right && node.organismIds.length > 1;
+
+                if (isRoot) {
+                    nodesHtml += `
+                        <div onclick="selectArenaNode('root')" style="left:${x}px; top:${y}px; width:${w}px; height:${h}px;" class="absolute cursor-pointer rounded-2xl bg-white border-2 border-slate-300 shadow-lg flex flex-col items-center justify-center text-center p-2 hover:border-teal-500 transition-all ${isActive ? 'node-active-pulse border-amber-400' : ''}">
+                            <i class="fa-solid fa-leaf text-orange-500 absolute -top-2.5 -right-2 text-base rotate-12"></i>
+                            <i class="fa-solid fa-seedling text-emerald-500 absolute -bottom-2 -left-2 text-base"></i>
+                            <div class="text-sm font-black text-slate-900 tracking-tight leading-tight">KHÓA<br>LƯỠNG PHÂN</div>
+                            <span class="mt-1 px-2.5 py-0.5 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-[10px] font-extrabold">${node.organismIds.length} sinh vật</span>
+                        </div>
+                    `;
+                } else if (isIsolated) {
+                    const org = organismsDB.find(o => o.id === node.organismIds[0]);
+                    const borderCls = branchType === 'a' ? 'border-orange-400 bg-orange-50/70' : 'border-sky-400 bg-sky-50/70';
+                    const badgeCls = branchType === 'a' ? 'bg-orange-500 text-white' : 'bg-sky-500 text-white';
+                    nodesHtml += `
+                        <div onclick="openPosterModal('${org ? org.id : ''}')" style="left:${x}px; top:${y}px; width:${w}px; height:${h}px;" class="absolute cursor-pointer rounded-2xl border-2 ${borderCls} shadow-md p-2 flex flex-col justify-between hover:scale-[1.03] transition-transform" title="Nhấn để mở Poster Hồ sơ sinh học">
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="px-2 py-0.5 rounded-lg ${badgeCls} text-[10px] font-black truncate max-w-[140px]">${node.label}</span>
+                                <span class="text-[10px] font-black text-emerald-700"><i class="fa-solid fa-check-circle"></i></span>
+                            </div>
+                            <div class="flex items-center gap-2.5 bg-white rounded-xl p-1.5 border border-slate-200/80">
+                                <div class="w-14 h-12 shrink-0">${org ? getVisualHtml(org) : ''}</div>
+                                <div class="min-w-0">
+                                    <div class="text-xs font-black text-slate-900 leading-tight">${org ? org.name : ''}</div>
+                                    <div class="text-[9px] font-bold text-teal-700 truncate mt-0.5">${org ? org.phylum : ''}</div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                } else if (isUnsplit) {
+                    const borderCls = isActive
+                        ? 'border-amber-500 bg-amber-50 node-active-pulse'
+                        : (branchType === 'a' ? 'border-orange-400 bg-orange-50/80' : 'border-sky-400 bg-sky-50/80');
+                    const orgPills = node.organismIds.map(id => {
+                        const o = organismsDB.find(x => x.id === id);
+                        return `<span class="px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-[10px] font-bold text-slate-700 truncate">${o ? o.name : ''}</span>`;
+                    }).join('');
+                    nodesHtml += `
+                        <div onclick="selectArenaNode('${node.id}')" style="left:${x}px; top:${y}px; width:${w}px; height:${h}px;" class="absolute cursor-pointer rounded-2xl border-2 ${borderCls} shadow-md p-2.5 flex flex-col justify-between hover:brightness-95 transition-all">
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="text-xs font-black text-slate-900 truncate">${node.label}</span>
+                                <span class="px-1.5 py-0.5 rounded-md ${isActive ? 'bg-amber-500 text-white' : 'bg-amber-200 text-amber-900'} text-[9px] font-black shrink-0">${isActive ? 'Đang chia' : 'Chia tiếp'}</span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-1 mt-1.5">${orgPills}</div>
+                        </div>
+                    `;
+                } else {
+                    const pillCls = branchType === 'a'
+                        ? 'border-orange-400 bg-orange-50 text-orange-950'
+                        : 'border-sky-400 bg-sky-50 text-sky-950';
+                    nodesHtml += `
+                        <div style="left:${x}px; top:${y}px; width:${w}px; height:${h}px;" class="absolute rounded-2xl border-2 ${pillCls} shadow-sm px-3 py-1.5 flex items-center justify-between gap-2">
+                            <span class="text-xs font-black leading-tight">${node.label}</span>
+                            <span class="px-1.5 py-0.5 rounded-full bg-white text-[10px] font-extrabold text-slate-600 shrink-0">${node.organismIds.length}</span>
+                        </div>
+                    `;
+                }
+            });
+
+            container.style.width = `${canvasWidth}px`;
+            container.style.height = `${canvasHeight}px`;
+            container.innerHTML = `
+                <svg width="${canvasWidth}" height="${canvasHeight}" class="absolute inset-0 pointer-events-none">
+                    ${svgPaths}
+                </svg>
+                ${nodesHtml}
+            `;
+
+            if (isMindmapFullscreen) {
+                fitMindmapToScreen();
+            } else {
+                applyMindmapZoom();
+            }
+        }
+
+        // ====================================================================
+        // 13. QUẢN LÝ & ĐỒNG BỘ GOOGLE SHEETS CSV RIÊNG THEO TỪNG LỚP
+        // ====================================================================
+        function openCsvModal() {
+            const schoolName = SCHOOLS_CONFIG[currentWorkspace.schoolCode]?.name || 'THCS Nguyễn Hữu Thọ';
+            const clsLabel = currentWorkspace.className === 'ALL' ? 'Toàn trường' : `Lớp ${currentWorkspace.className}`;
+            document.getElementById('csv-modal-workspace-label').textContent = `${schoolName} • ${clsLabel}`;
+            document.getElementById('csv-school-list-title').textContent = schoolName;
+            document.getElementById('csv-url-input').value = getSavedCsvForClass();
+            renderSavedClassCsvList();
+            document.getElementById('csv-modal').classList.remove('hidden');
+        }
+
+        function closeCsvModal() {
+            document.getElementById('csv-modal').classList.add('hidden');
+        }
+
+        function removeCsvForCurrentClass() {
+            saveCsvForClass('');
+            document.getElementById('csv-url-input').value = '';
+            renderSavedClassCsvList();
+            showToast(`Đã gỡ liên kết CSV khỏi Lớp ${currentWorkspace.className}.`, 'success');
+        }
+
+        function renderSavedClassCsvList() {
+            const listEl = document.getElementById('saved-class-csv-list');
+            const badgeEl = document.getElementById('csv-saved-count-badge');
+            if (!listEl) return;
+
+            const map = getClassCsvMap();
+            const prefix = `${currentWorkspace.schoolCode}__`;
+            const entries = Object.entries(map).filter(([k, v]) => k.startsWith(prefix) && v);
+
+            if (badgeEl) badgeEl.textContent = `${entries.length} lớp`;
+
+            if (entries.length === 0) {
+                listEl.innerHTML = `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500 text-center">
+                    Chưa có lớp nào lưu link CSV tại trường này. Hãy dán link CSV của lớp hiện tại ở trên và bấm <strong>Lưu &amp; Đồng bộ lớp này</strong>.
+                </div>`;
+                return;
+            }
+
+            listEl.innerHTML = entries.map(([key, url]) => {
+                const clsName = key.replace(prefix, '');
+                const isCurrent = clsName === currentWorkspace.className;
+                return `
+                    <div class="p-2.5 rounded-xl border ${isCurrent ? 'bg-teal-50 border-teal-400' : 'bg-slate-50 border-slate-200'} flex items-center justify-between gap-2">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-1.5">
+                                <span class="px-2 py-0.5 rounded bg-teal-600 text-white text-[10px] font-black">${clsName === 'ALL' ? 'Toàn trường' : 'Lớp ' + clsName}</span>
+                                ${isCurrent ? '<span class="text-[10px] font-extrabold text-amber-700">(Đang mở)</span>' : ''}
+                            </div>
+                            <div class="text-[11px] text-slate-600 truncate mt-1">${url}</div>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button type="button" onclick="switchToSavedCsvClass('${clsName}')" class="px-2.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-500 text-white text-[11px] font-extrabold">
+                                Đồng bộ
+                            </button>
+                            <button type="button" onclick="deleteSavedCsvEntry('${clsName}')" class="w-7 h-7 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs flex items-center justify-center" title="Xóa cấu hình lớp này">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function switchToSavedCsvClass(clsName) {
+            currentWorkspace.className = clsName;
+            const url = getSavedCsvForClass();
+            updateWorkspaceBanner();
+            document.getElementById('csv-url-input').value = url;
+            const schoolName = SCHOOLS_CONFIG[currentWorkspace.schoolCode]?.name || '';
+            document.getElementById('csv-modal-workspace-label').textContent = `${schoolName} • ${clsName === 'ALL' ? 'Toàn trường' : 'Lớp ' + clsName}`;
+            renderSavedClassCsvList();
+            if (url) syncFromGoogleSheetCsv(false, url);
+        }
+
+        function deleteSavedCsvEntry(clsName) {
+            saveCsvForClass('', currentWorkspace.schoolCode, clsName);
+            if (clsName === currentWorkspace.className) {
+                document.getElementById('csv-url-input').value = '';
+            }
+            renderSavedClassCsvList();
+            showToast(`Đã xóa cấu hình CSV của Lớp ${clsName}.`, 'success');
+        }
+
+        function copySampleCsvTemplate() {
+            const sampleCsv = "Truong,Lop,Ten_Sinh_Vat,Nganh,Moi_Truong,Co_Chan,So_Chan,Co_Vay,Co_Canh,So_Canh,Xuong_Song,Hinh_Dang,Ghi_Chu\nNHT,6/1,Tôm sú,Chân khớp - Giáp xác,Nước mặn / Nước lợ,Có,10 chân,Không,Không,0 cánh,Không,Thân dài,Vỏ kitin phần bụng phát triển";
+            const textarea = document.createElement('textarea');
+            textarea.value = sampleCsv;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            textarea.remove();
+            showToast('Đã copy mẫu tiêu đề cột CSV (có cột Trường & Lớp)!', 'success');
+        }
+
+        async function syncFromGoogleSheetCsv(silent = false, overrideUrl = null) {
+            const inputEl = document.getElementById('csv-url-input');
+            const url = (overrideUrl !== null ? overrideUrl : (inputEl ? inputEl.value : '')).trim();
+            if (!url) {
+                if (!silent) showToast('Vui lòng dán đường link CSV đã công bố từ Google Sheets!', 'error');
+                return;
+            }
+            try {
+                const res = await fetch(url);
+                const csvText = await res.text();
+                const lines = csvText.split(/\r?\n/).filter(l => l.trim() !== '');
+                if (lines.length < 2) {
+                    if (!silent) showToast('File CSV chưa có dòng dữ liệu sinh vật nào!', 'error');
+                    return;
+                }
+                saveCsvForClass(url);
+                organismsDB = organismsDB.filter(o => !(o.isFromCsv && o.schoolCode === currentWorkspace.schoolCode && o.className === currentWorkspace.className));
+
+                let importedCount = 0;
+                for (let i = 1; i < lines.length; i++) {
+                    const cols = lines[i].split(',').map(c => c.trim());
+                    if (cols.length >= 4 && cols[0]) {
+                        const hasSchoolPrefix = SCHOOLS_CONFIG[cols[0].toUpperCase()] !== undefined;
+                        const rowSchool = hasSchoolPrefix ? cols[0].toUpperCase() : currentWorkspace.schoolCode;
+                        const rowClass = hasSchoolPrefix ? (cols[1] || currentWorkspace.className) : currentWorkspace.className;
+                        const offset = hasSchoolPrefix ? 2 : 0;
+                        const orgName = cols[offset];
+                        if (!orgName) continue;
+
+                        organismsDB.unshift({
+                            id: 'csv-' + Date.now() + '-' + i,
+                            isSeed: false,
+                            isFromCsv: true,
+                            schoolCode: rowSchool,
+                            className: rowClass,
+                            name: orgName,
+                            svgKey: 'defaultBio',
+                            imageUrl: '',
+                            phylum: cols[offset + 1] || 'Chân khớp',
+                            habitat: cols[offset + 2] || 'Trên cạn',
+                            hasLegs: cols[offset + 3] || 'Có',
+                            legCount: cols[offset + 4] || '6 chân',
+                            hasScales: cols[offset + 5] || 'Không',
+                            hasWings: cols[offset + 6] || 'Không',
+                            wingCount: cols[offset + 7] || '0 cánh',
+                            backbone: cols[offset + 8] || 'Không',
+                            bodyShape: cols[offset + 9] || 'Thân dài',
+                            hasShell: 'Không',
+                            hasFur: 'Không',
+                            hasAntennae: 'Không',
+                            respiration: 'Mang',
+                            locomotion: 'Bò / Đi / Bay',
+                            reproduction: 'Đẻ trứng',
+                            temperature: 'Biến nhiệt',
+                            nutrition: 'Dị dưỡng (Động vật)',
+                            team: `CSV • Lớp ${rowClass}`,
+                            notes: cols[offset + 10] || 'Được đồng bộ từ Google Sheets của lớp.'
+                        });
+                        importedCount++;
+                    }
+                }
+                renderMiniDbLog();
+                renderProfiles();
+                renderSavedClassCsvList();
+                if (!silent) {
+                    closeCsvModal();
+                    showToast(`Đã lưu & đồng bộ ${importedCount} sinh vật cho Lớp ${currentWorkspace.className}!`, 'success');
+                }
+            } catch (err) {
+                if (!silent) showToast('Không thể đọc link CSV. Hãy đảm bảo Google Sheets đã bật Publish to Web (.csv)!', 'error');
+            }
+        }
+
+        // Phím Esc thoát toàn màn hình Mindmap
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && isMindmapFullscreen) {
+                toggleMindmapFullscreen();
+            }
+        });
+
+        // ====================================================================
+        // 14. KHỞI CHẠY ỨNG DỤNG
+        // ====================================================================
+        window.onload = function () {
+            const hasUrlParams = parseWorkspaceFromUrl();
+            updateWorkspaceBanner();
+            renderMiniDbLog();
+            renderProfiles();
+            initArena('sgk');
+            switchTab('zone1');
+            const savedCsv = getSavedCsvForClass();
+            if (savedCsv) {
+                syncFromGoogleSheetCsv(true, savedCsv);
+            }
+            if (!hasUrlParams) {
+                openPortalModal('home');
+            }
+        };
+    </script>
+</body>
+</html>
